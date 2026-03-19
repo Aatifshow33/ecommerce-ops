@@ -7,7 +7,7 @@ Phase 3 complete
 Claude Code
 
 ## Last verified commit
-Phase 3 commit pending
+ca69009
 
 ## What is complete
 
@@ -77,14 +77,21 @@ Phase 3 commit pending
 - `reply.getResponseTime()` deprecation warning in Fastify 4 request logger — cosmetic, no impact
 
 ## Next exact task
-Phase 4 — Business logic layer:
-- Implement `POST /api/candidates`, `PATCH /api/candidates/:id` with full validation + audit trail
-- Implement order ingestion webhook handler (`POST /api/webhooks/shopify`)
-- Implement `PATCH /api/tickets/:id/resolve` with workflow run creation
-- Add Shopify HMAC signature verification middleware
-- Economics/margin calculation on OrderItem creation
-- n8n callback handler (`POST /api/webhooks/n8n`)
-- JWT auth middleware (protect all `/api/*` routes)
+Phase 4 only:
+- strengthen webhook ingestion backbone
+- implement Shopify webhook signature verification
+- process Shopify order/customer webhook payloads into internal records
+- create workflow run records around webhook processing
+- add initial economics/margin service utilities
+- implement `PATCH /api/tickets/:id/resolve` if it stays tightly scoped
+- keep the repo runnable
+
+Do not implement yet:
+- JWT/auth middleware
+- n8n callback handler
+- AI service layer
+- external sync wrappers
+- dashboard data wiring
 
 ## Files most relevant
 
