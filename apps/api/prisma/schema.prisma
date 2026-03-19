@@ -1,5 +1,5 @@
-// This Prisma schema is intentionally minimal for Phase 1.
-// Full domain models will be added in Phase 2.
+// Prisma schema — Phase 2
+// Full domain model. No business logic here.
 
 generator client {
   provider = "prisma-client-js"
@@ -10,8 +10,457 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Placeholder model — remove or replace in Phase 2
-model Placeholder {
-  id        String   @id @default(cuid())
-  createdAt DateTime @default(now())
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum ProductCandidateStatus {
+  discovered
+  scoring
+  approved
+  rejected
+  archived
+}
+
+enum ShippingRisk {
+  low
+  medium
+  high
+}
+
+enum PolicyRisk {
+  low
+  medium
+  high
+}
+
+enum SampleStatus {
+  not_requested
+  requested
+  received
+  rejected
+}
+
+enum VerificationStatus {
+  unverified
+  verified
+  rejected
+}
+
+enum ProductStatus {
+  draft
+  active
+  archived
+  discontinued
+}
+
+enum ReturnRisk {
+  low
+  medium
+  high
+}
+
+enum InventoryPolicy {
+  deny
+  continue
+}
+
+enum CreativeFormat {
+  video
+  image
+  carousel
+  ugc
+}
+
+enum CreativeAngle {
+  problem_aware
+  solution_aware
+  social_proof
+  demonstration
+  lifestyle
+}
+
+enum CreativeStatus {
+  draft
+  review
+  approved
+  live
+  paused
+  archived
+}
+
+enum FulfillmentStatus {
+  unfulfilled
+  partially_fulfilled
+  fulfilled
+  cancelled
+}
+
+enum FinancialStatus {
+  pending
+  authorized
+  paid
+  partially_paid
+  refunded
+  voided
+}
+
+enum RiskStatus {
+  low
+  medium
+  high
+  flagged
+}
+
+enum TicketSource {
+  email
+  chat
+  phone
+  social
+}
+
+enum TicketIssueType {
+  shipping_delay
+  damaged
+  wrong_item
+  refund_request
+  general
+}
+
+enum Sentiment {
+  positive
+  neutral
+  negative
+}
+
+enum WorkflowStatus {
+  running
+  completed
+  failed
+  cancelled
+}
+
+enum TriggerType {
+  manual
+  scheduled
+  event
+  webhook
+}
+
+enum ApprovalEntityType {
+  product_candidate
+  product
+  creative_asset
+  supplier
+  order
+}
+
+enum ApprovalStatus {
+  pending
+  approved
+  rejected
+  skipped
+}
+
+enum ApprovalStage {
+  scoring_review
+  supplier_review
+  creative_review
+  launch_review
+}
+
+enum EventProcessingStatus {
+  received
+  processing
+  processed
+  failed
+  skipped
+}
+
+enum AuditActorType {
+  user
+  system
+  automation
+}
+
+enum AuditAction {
+  create
+  update
+  delete
+  approve
+  reject
+  trigger
+}
+
+// ─── Models ───────────────────────────────────────────────────────────────────
+
+model ProductCandidate {
+  id                  String                 @id @default(uuid())
+  source              String
+  sourceUrl           String?                @map("source_url")
+  discoveredAt        DateTime               @default(now()) @map("discovered_at")
+  normalizedName      String                 @map("normalized_name")
+  productFamily       String                 @map("product_family")
+  problemStatement    String?                @map("problem_statement")
+  targetAudience      String?                @map("target_audience")
+  estimatedPriceBand  String?                @map("estimated_price_band")
+  estimatedMarginBand String?                @map("estimated_margin_band")
+  shippingRisk        ShippingRisk?          @map("shipping_risk")
+  policyRisk          PolicyRisk?            @map("policy_risk")
+  saturationScore     Float?                 @map("saturation_score")
+  demandScore         Float?                 @map("demand_score")
+  visualDemoScore     Float?                 @map("visual_demo_score")
+  overallScore        Float?                 @map("overall_score")
+  status              ProductCandidateStatus @default(discovered)
+  notes               String?
+  createdAt           DateTime               @default(now()) @map("created_at")
+  updatedAt           DateTime               @updatedAt @map("updated_at")
+
+  products Product[]
+
+  @@map("product_candidates")
+}
+
+model Supplier {
+  id                   String             @id @default(uuid())
+  productFamily        String             @map("product_family")
+  supplierName         String             @map("supplier_name")
+  country              String
+  contactName          String?            @map("contact_name")
+  contactEmail         String?            @map("contact_email")
+  moq                  Int?
+  unitCost             Decimal?           @map("unit_cost") @db.Decimal(12, 4)
+  packagingCost        Decimal?           @map("packaging_cost") @db.Decimal(12, 4)
+  shippingCostEstimate Decimal?           @map("shipping_cost_estimate") @db.Decimal(12, 4)
+  leadTimeDays         Int?               @map("lead_time_days")
+  defectRateEstimate   Float?             @map("defect_rate_estimate")
+  sampleStatus         SampleStatus       @default(not_requested) @map("sample_status")
+  verificationStatus   VerificationStatus @default(unverified) @map("verification_status")
+  paymentTerms         String?            @map("payment_terms")
+  incoterms            String?
+  notes                String?
+  createdAt            DateTime           @default(now()) @map("created_at")
+  updatedAt            DateTime           @updatedAt @map("updated_at")
+
+  products Product[]
+
+  @@map("suppliers")
+}
+
+model Product {
+  id                String        @id @default(uuid())
+  candidateId       String?       @map("candidate_id")
+  supplierId        String?       @map("supplier_id")
+  shopifyProductId  String?       @map("shopify_product_id")
+  sku               String        @unique
+  title             String
+  offerName         String?       @map("offer_name")
+  category          String?
+  weightGrams       Int?          @map("weight_grams")
+  landedCost        Decimal?      @map("landed_cost") @db.Decimal(12, 4)
+  targetPrice       Decimal?      @map("target_price") @db.Decimal(12, 4)
+  compareAtPrice    Decimal?      @map("compare_at_price") @db.Decimal(12, 4)
+  grossMarginTarget Float?        @map("gross_margin_target")
+  returnRisk        ReturnRisk?   @map("return_risk")
+  status            ProductStatus @default(draft)
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  candidate      ProductCandidate? @relation(fields: [candidateId], references: [id])
+  supplier       Supplier?         @relation(fields: [supplierId], references: [id])
+  variants       ProductVariant[]
+  creativeAssets CreativeAsset[]
+  orderItems     OrderItem[]
+
+  @@map("products")
+}
+
+model ProductVariant {
+  id               String          @id @default(uuid())
+  productId        String          @map("product_id")
+  shopifyVariantId String?         @map("shopify_variant_id")
+  sku              String          @unique
+  option1          String?         @map("option_1")
+  option2          String?         @map("option_2")
+  option3          String?         @map("option_3")
+  cost             Decimal?        @db.Decimal(12, 4)
+  price            Decimal         @db.Decimal(12, 4)
+  inventoryPolicy  InventoryPolicy @default(deny) @map("inventory_policy")
+  barcode          String?
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+
+  product    Product     @relation(fields: [productId], references: [id])
+  orderItems OrderItem[]
+
+  @@map("product_variants")
+}
+
+model CreativeAsset {
+  id            String         @id @default(uuid())
+  productId     String         @map("product_id")
+  angle         CreativeAngle?
+  hook          String?
+  format        CreativeFormat
+  primaryClaim  String?        @map("primary_claim")
+  status        CreativeStatus @default(draft)
+  sourceFileUrl String?        @map("source_file_url")
+  ctr           Float?
+  cvr           Float?
+  cpa           Decimal?       @db.Decimal(12, 4)
+  roas          Float?
+  thumbstopRate Float?         @map("thumbstop_rate")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  product Product @relation(fields: [productId], references: [id])
+
+  @@map("creative_assets")
+}
+
+model Customer {
+  id                String    @id @default(uuid())
+  shopifyCustomerId String?   @unique @map("shopify_customer_id")
+  email             String    @unique
+  phone             String?
+  firstOrderAt      DateTime? @map("first_order_at")
+  sourceChannel     String?   @map("source_channel")
+  totalOrders       Int       @default(0) @map("total_orders")
+  ltv               Decimal   @default(0) @db.Decimal(14, 4)
+  emailConsent      Boolean   @default(false) @map("email_consent")
+  smsConsent        Boolean   @default(false) @map("sms_consent")
+  klaviyoProfileId  String?   @map("klaviyo_profile_id")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  orders  Order[]
+  tickets Ticket[]
+
+  @@map("customers")
+}
+
+model Order {
+  id                   String            @id @default(uuid())
+  shopifyOrderId       String?           @unique @map("shopify_order_id")
+  customerId           String            @map("customer_id")
+  orderNumber          String            @map("order_number")
+  currency             String            @default("USD") @db.Char(3)
+  subtotal             Decimal           @db.Decimal(14, 4)
+  discounts            Decimal           @default(0) @db.Decimal(14, 4)
+  shippingRevenue      Decimal           @default(0) @map("shipping_revenue") @db.Decimal(14, 4)
+  tax                  Decimal           @default(0) @db.Decimal(14, 4)
+  total                Decimal           @db.Decimal(14, 4)
+  landedCostTotal      Decimal?          @map("landed_cost_total") @db.Decimal(14, 4)
+  fulfillmentCostTotal Decimal?          @map("fulfillment_cost_total") @db.Decimal(14, 4)
+  adCostAllocated      Decimal?          @map("ad_cost_allocated") @db.Decimal(14, 4)
+  netMargin            Decimal?          @map("net_margin") @db.Decimal(14, 4)
+  riskStatus           RiskStatus        @default(low) @map("risk_status")
+  fulfillmentStatus    FulfillmentStatus @default(unfulfilled) @map("fulfillment_status")
+  financialStatus      FinancialStatus   @default(pending) @map("financial_status")
+  placedAt             DateTime          @map("placed_at")
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
+
+  customer Customer    @relation(fields: [customerId], references: [id])
+  items    OrderItem[]
+  tickets  Ticket[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id         String   @id @default(uuid())
+  orderId    String   @map("order_id")
+  productId  String?  @map("product_id")
+  variantId  String?  @map("variant_id")
+  quantity   Int
+  salePrice  Decimal  @map("sale_price") @db.Decimal(14, 4)
+  unitCost   Decimal? @map("unit_cost") @db.Decimal(14, 4)
+  lineMargin Decimal? @map("line_margin") @db.Decimal(14, 4)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  order   Order           @relation(fields: [orderId], references: [id])
+  product Product?        @relation(fields: [productId], references: [id])
+  variant ProductVariant? @relation(fields: [variantId], references: [id])
+
+  @@map("order_items")
+}
+
+model Ticket {
+  id                     String          @id @default(uuid())
+  customerId             String          @map("customer_id")
+  orderId                String?         @map("order_id")
+  source                 TicketSource
+  issueType              TicketIssueType @map("issue_type")
+  sentiment              Sentiment?
+  autoResolutionEligible Boolean         @default(false) @map("auto_resolution_eligible")
+  draftResponse          String?         @map("draft_response")
+  finalResolution        String?         @map("final_resolution")
+  refundAmount           Decimal?        @map("refund_amount") @db.Decimal(14, 4)
+  createdAt              DateTime        @default(now()) @map("created_at")
+  resolvedAt             DateTime?       @map("resolved_at")
+
+  customer Customer @relation(fields: [customerId], references: [id])
+  order    Order?   @relation(fields: [orderId], references: [id])
+
+  @@map("tickets")
+}
+
+model WorkflowRun {
+  id           String         @id @default(uuid())
+  workflowName String         @map("workflow_name")
+  triggerType  TriggerType    @map("trigger_type")
+  triggerRef   String?        @map("trigger_ref")
+  status       WorkflowStatus @default(running)
+  startedAt    DateTime?      @map("started_at")
+  completedAt  DateTime?      @map("completed_at")
+  errorMessage String?        @map("error_message")
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  @@map("workflow_runs")
+}
+
+/// Polymorphic approval gate — entityType + entityId are plain strings (no FK constraint).
+/// Use entityType to determine which table entityId references.
+model Approval {
+  id            String             @id @default(uuid())
+  entityType    ApprovalEntityType @map("entity_type")
+  entityId      String             @map("entity_id")
+  approvalStage ApprovalStage      @map("approval_stage")
+  status        ApprovalStatus     @default(pending)
+  decidedBy     String?            @map("decided_by")
+  decisionNotes String?            @map("decision_notes")
+  createdAt     DateTime           @default(now()) @map("created_at")
+  decidedAt     DateTime?          @map("decided_at")
+
+  @@map("approvals")
+}
+
+/// Inbound integration events — entityType + entityId are plain strings (no FK constraint).
+model Event {
+  id               String                @id @default(uuid())
+  entityType       String                @map("entity_type")
+  entityId         String?               @map("entity_id")
+  sourceSystem     String                @map("source_system")
+  eventName        String                @map("event_name")
+  payloadJson      Json?                 @map("payload_json")
+  occurredAt       DateTime              @map("occurred_at")
+  receivedAt       DateTime              @default(now()) @map("received_at")
+  idempotencyKey   String?               @unique @map("idempotency_key")
+  processingStatus EventProcessingStatus @default(received) @map("processing_status")
+
+  @@map("events")
+}
+
+/// Immutable audit trail — entityType + entityId are plain strings (no FK constraint).
+model AuditLog {
+  id         String         @id @default(uuid())
+  entityType String         @map("entity_type")
+  entityId   String         @map("entity_id")
+  action     AuditAction
+  actorType  AuditActorType @map("actor_type")
+  actorRef   String?        @map("actor_ref")
+  beforeJson Json?          @map("before_json")
+  afterJson  Json?          @map("after_json")
+  createdAt  DateTime       @default(now()) @map("created_at")
+
+  @@map("audit_logs")
 }
