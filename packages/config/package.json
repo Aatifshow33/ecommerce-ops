@@ -1,0 +1,11 @@
+{
+  "name": "@ecommerce-ops/config",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    "./tsconfig": "./tsconfig.base.json",
+    "./tsconfig-nextjs": "./tsconfig.nextjs.json",
+    "./prettier": "./prettier.config.js",
+    "./eslint": "./eslint.config.js"
+  }
+}
