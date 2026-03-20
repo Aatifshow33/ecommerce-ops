@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Prisma } from "@prisma/client";
 import { PaginationQuerySchema, SupplierFilterSchema } from "@ecommerce-ops/shared";
+import { CreateSupplierSchema, UpdateSupplierSchema } from "@ecommerce-ops/shared";
+import { createSupplier, updateSupplier } from "../../lib/services/supplier-service.js";
 import { paginated, ok, err } from "../../lib/response.js";
 
 const suppliersRoute: FastifyPluginAsync = async (fastify) => {
@@ -51,14 +53,28 @@ const suppliersRoute: FastifyPluginAsync = async (fastify) => {
     return reply.send(ok(supplier));
   });
 
-  // POST /api/suppliers — Phase 4
-  fastify.post("/", async (_request, reply) => {
-    return reply.status(501).send(err("Not implemented — Phase 4"));
+  // POST /api/suppliers
+  fastify.post<{ Body: unknown }>("/", async (request, reply) => {
+    const parsed = CreateSupplierSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send(err("Invalid request body", parsed.error.issues));
+    }
+    const supplier = await createSupplier(fastify.db, parsed.data);
+    return reply.status(201).send(ok(supplier));
   });
 
-  // PATCH /api/suppliers/:id — Phase 4
-  fastify.patch<{ Params: { id: string } }>("/:id", async (_request, reply) => {
-    return reply.status(501).send(err("Not implemented — Phase 4"));
+  // PATCH /api/suppliers/:id
+  fastify.patch<{ Params: { id: string }; Body: unknown }>("/:id", async (request, reply) => {
+    const parsed = UpdateSupplierSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send(err("Invalid request body", parsed.error.issues));
+    }
+    if (Object.keys(parsed.data).length === 0) {
+      return reply.status(400).send(err("Request body must include at least one field to update"));
+    }
+    const supplier = await updateSupplier(fastify.db, request.params.id, parsed.data);
+    if (!supplier) return reply.status(404).send(err("Supplier not found"));
+    return reply.send(ok(supplier));
   });
 };
 

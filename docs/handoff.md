@@ -1,13 +1,13 @@
 # Current State
 
 ## Current phase
-Phase 6 complete
+Phase 7 complete
 
 ## Owner
 Claude Code + Codex
 
 ## Last verified commit
-65f347b
+65f347b (phase 6); phase 7 pending commit
 
 ## What is complete
 
@@ -70,6 +70,19 @@ Claude Code + Codex
 - Product economics recomputation verified on patch
 - Build remains green with dynamic pages where required
 
+### Phase 7
+- `CreateSupplierSchema` fixed: rewritten as explicit `z.object()` so nullable optional fields use `.nullable().optional()` (same fix as candidates/products in Phase 5)
+- `POST /api/suppliers` and `PATCH /api/suppliers/:id` implemented; 501 stubs replaced
+- `supplier-service.ts` created with `createSupplier` / `updateSupplier` and audit logs; Decimal conversion for unitCost, packagingCost, shippingCostEstimate
+- Suppliers page rewritten: live data table (supplierName, country, productFamily, verificationStatus inline dropdown, sampleStatus, unitCost, moq) + `CreateSupplierForm` client island
+- `SupplierVerificationSelect` client component added with optimistic update and auto-revert on failure
+- `createSupplierAction` / `updateSupplierAction` added to `apps/web/src/lib/actions.ts`
+- Workflow runs page rewritten: real data table with workflowName, triggerType, status (color-coded), started/completed timestamps, errorMessage; running/failed counts in header
+- Dashboard home page wired to real API counts: Total Orders, Open Tickets (resolvedOnly=false), Workflow Runs all fetch live from API; graceful "—" fallback when API unreachable
+- `fetchCount` helper added to `apps/web/src/lib/api.ts` for lightweight count-only queries
+- `getSuppliers()`, `getWorkflowRuns()` added to api.ts
+- All new pages registered as `force-dynamic`; build remains green (7 dynamic routes)
+
 ## What is intentionally stubbed
 - AI/OpenAI service layer
 - JWT/auth middleware
@@ -78,8 +91,8 @@ Claude Code + Codex
 - n8n callback handler / broader workflow pack wiring
 - full external sync layer
 - advanced queue/background job architecture
-- richer supplier write flows if not yet implemented
-- broader operator workflows for orders/suppliers/workflow management
+- creative write mutations (POST/PATCH /api/creatives still 501)
+- margin alert logic
 
 ## What is broken
 - Nothing currently verified as broken
@@ -87,14 +100,12 @@ Claude Code + Codex
 - Local Prisma workflow currently depends on .env being available in apps/api/.env
 
 ## Next exact task
-Phase 7 only:
-- add supplier write flows if still missing:
-  - POST /api/suppliers
-  - PATCH /api/suppliers/:id
-- refine operator workflows for orders, tickets, and products where directly useful
-- improve workflow and audit visibility in the dashboard
-- harden loading, error, and mutation-success states for operator pages
-- keep the repo runnable
+Phase 8 candidates:
+- creative write mutations (POST /api/creatives, PATCH /api/creatives/:id) if prioritised
+- margin alert logic / low-margin product surfacing
+- supplier sample status workflow (requested → received → rejected)
+- order fulfillment status surfacing on orders page
+- richer workflow run detail view
 
 Do not implement yet:
 - AI/OpenAI
@@ -102,34 +113,35 @@ Do not implement yet:
 - Klaviyo/Meta/Merchant
 - Shopify product publish
 - n8n callback sprawl
-- broad frontend redesign
 - large background job systems
 
 ## Files most relevant
 - apps/api/prisma/schema.prisma
 - apps/api/prisma/seed.ts
-- apps/api/src/routes/api/webhooks.ts
-- apps/api/src/routes/api/tickets.ts
+- apps/api/src/routes/api/suppliers.ts
 - apps/api/src/routes/api/candidates.ts
 - apps/api/src/routes/api/products.ts
-- apps/api/src/lib/utils/audit.ts
-- apps/api/src/lib/utils/idempotency.ts
-- apps/api/src/lib/utils/workflow.ts
-- apps/api/src/lib/utils/shopify-verify.ts
-- apps/api/src/lib/services/economics.ts
-- apps/api/src/lib/services/shopify-ingestion.ts
+- apps/api/src/routes/api/tickets.ts
+- apps/api/src/routes/api/webhooks.ts
+- apps/api/src/lib/services/supplier-service.ts
 - apps/api/src/lib/services/candidate-service.ts
 - apps/api/src/lib/services/product-service.ts
-- apps/api/src/scripts/verify-shopify-webhooks.ts
+- apps/api/src/lib/services/economics.ts
+- apps/api/src/lib/services/shopify-ingestion.ts
+- apps/api/src/lib/utils/audit.ts
+- apps/api/src/lib/utils/workflow.ts
+- apps/web/src/lib/api.ts
 - apps/web/src/lib/actions.ts
+- apps/web/src/app/page.tsx
+- apps/web/src/app/suppliers/page.tsx
+- apps/web/src/app/workflow-runs/page.tsx
 - apps/web/src/app/candidates/page.tsx
 - apps/web/src/app/products/page.tsx
 - apps/web/src/app/support/page.tsx
 - apps/web/src/components/
-- apps/web/package.json
-- packages/shared/src/enums.ts
-- packages/shared/src/schemas/
-- packages/shared/src/contracts/index.ts
+- packages/shared/src/schemas/supplier.ts
+- packages/shared/src/schemas/candidate.ts
+- packages/shared/src/schemas/product.ts
 - docs/api-contracts.md
 - docs/architecture.md
 - docs/local-setup.md

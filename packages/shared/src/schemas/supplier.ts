@@ -23,13 +23,25 @@ export const SupplierSchema = z.object({
   updatedAt: z.coerce.date(),
 });
 
-export const CreateSupplierSchema = SupplierSchema.omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-}).extend({
+export const CreateSupplierSchema = z.object({
+  // Required fields
+  productFamily: z.string().min(1),
+  supplierName: z.string().min(1),
+  country: z.string().min(1),
+  // Optional / nullable fields — omittable from request body
+  contactName: z.string().nullable().optional(),
+  contactEmail: z.string().email().nullable().optional(),
+  moq: z.number().int().positive().nullable().optional(),
+  unitCost: z.number().nonnegative().nullable().optional(),
+  packagingCost: z.number().nonnegative().nullable().optional(),
+  shippingCostEstimate: z.number().nonnegative().nullable().optional(),
+  leadTimeDays: z.number().int().positive().nullable().optional(),
+  defectRateEstimate: z.number().min(0).max(1).nullable().optional(),
   sampleStatus: z.enum(Object.values(SampleStatus) as [string, ...string[]]).optional(),
   verificationStatus: z.enum(Object.values(VerificationStatus) as [string, ...string[]]).optional(),
+  paymentTerms: z.string().nullable().optional(),
+  incoterms: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
 });
 
 export const UpdateSupplierSchema = CreateSupplierSchema.partial();

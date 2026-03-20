@@ -47,6 +47,19 @@ async function fetchList<T>(
   }
 }
 
+/** Fetch just the total count for a list endpoint (limit=1 query). */
+export async function fetchCount(
+  path: string,
+  params?: Record<string, string>
+): Promise<number | null> {
+  const result = await fetchList<unknown>(path, {
+    ...params,
+    limit: "1",
+    page: "1",
+  });
+  return result?.total ?? null;
+}
+
 // ── Domain-specific fetchers ──────────────────────────────────────────────────
 
 export interface CandidateSummary {
@@ -106,4 +119,37 @@ export interface TicketSummary {
 
 export async function getTickets(limit = 40) {
   return fetchList<TicketSummary>("/api/tickets", { limit: String(limit) });
+}
+
+export interface SupplierSummary {
+  id: string;
+  supplierName: string;
+  country: string;
+  productFamily: string;
+  verificationStatus: string;
+  sampleStatus: string;
+  moq: number | null;
+  unitCost: string | null;
+  contactEmail: string | null;
+}
+
+export async function getSuppliers(limit = 20) {
+  return fetchList<SupplierSummary>("/api/suppliers", { limit: String(limit) });
+}
+
+export interface WorkflowRunSummary {
+  id: string;
+  workflowName: string;
+  triggerType: string;
+  status: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+}
+
+export async function getWorkflowRuns(limit = 30) {
+  return fetchList<WorkflowRunSummary>("/api/workflows/runs", {
+    limit: String(limit),
+  });
 }

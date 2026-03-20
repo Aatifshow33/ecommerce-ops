@@ -138,6 +138,54 @@ export async function updateProductAction(
   return result;
 }
 
+// ── Suppliers ─────────────────────────────────────────────────────────────────
+
+export async function createSupplierAction(
+  formData: FormData
+): Promise<ActionResult> {
+  const supplierName = (formData.get("supplierName") as string | null)?.trim();
+  const productFamily = (formData.get("productFamily") as string | null)?.trim();
+  const country = (formData.get("country") as string | null)?.trim();
+  const contactEmail = (formData.get("contactEmail") as string | null)?.trim();
+  const contactName = (formData.get("contactName") as string | null)?.trim();
+  const unitCostRaw = (formData.get("unitCost") as string | null)?.trim();
+  const leadTimeDaysRaw = (formData.get("leadTimeDays") as string | null)?.trim();
+
+  if (!supplierName || !productFamily || !country) {
+    return { error: "Supplier name, product family, and country are required" };
+  }
+
+  const body: Record<string, unknown> = { supplierName, productFamily, country };
+
+  if (contactEmail) body["contactEmail"] = contactEmail;
+  if (contactName) body["contactName"] = contactName;
+
+  if (unitCostRaw) {
+    const v = parseFloat(unitCostRaw);
+    if (isNaN(v) || v < 0) return { error: "Unit cost must be a non-negative number" };
+    body["unitCost"] = v;
+  }
+
+  if (leadTimeDaysRaw) {
+    const v = parseInt(leadTimeDaysRaw, 10);
+    if (isNaN(v) || v <= 0) return { error: "Lead time must be a positive integer" };
+    body["leadTimeDays"] = v;
+  }
+
+  const result = await apiPost("/api/suppliers", body);
+  if ("success" in result) revalidatePath("/suppliers");
+  return result;
+}
+
+export async function updateSupplierAction(
+  id: string,
+  fields: Record<string, unknown>
+): Promise<ActionResult> {
+  const result = await apiPatch(`/api/suppliers/${id}`, fields);
+  if ("success" in result) revalidatePath("/suppliers");
+  return result;
+}
+
 // ── Tickets ───────────────────────────────────────────────────────────────────
 
 export async function resolveTicketAction(
