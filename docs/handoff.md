@@ -1,7 +1,7 @@
 # Current State
 
 ## Current phase
-Phase 4 complete
+Phase 4 bugfix pass complete
 
 ## Owner
 Claude Code
@@ -50,12 +50,15 @@ Phase 4 commit pending
   - Scoped `addContentTypeParser('application/json', { parseAs: 'buffer' })` — captures raw body for HMAC without breaking other routes
   - Header validation (Zod): `x-shopify-topic` required
   - HMAC verification when `SHOPIFY_WEBHOOK_SECRET` is set; skips with warning in dev
+  - HMAC rejection exits before schema validation, idempotency, Event creation, or WorkflowRun creation
+  - Schema-invalid Shopify payloads return `400`; retryable `500` is reserved for genuine processing failures
   - Idempotency: keyed on `X-Shopify-Webhook-Id` (preferred) or `topic:base64(rawBody[0..64])`
   - Event lifecycle: processing -> processed / skipped / failed
   - WorkflowRun created per webhook; completed or failed
   - Handled topics: `orders/create`, `orders/paid`, `orders/updated`, `customers/create`, `customers/update`
   - Unknown topics stored with status `skipped`, no processing error
   - Retry support: failed events reset to `processing` on re-receipt
+  - Verification helper: `apps/api/src/scripts/verify-shopify-webhooks.ts`
 - **Ticket resolve** (`PATCH /api/tickets/:id/resolve`):
   - Zod body validation: `finalResolution` (required, 1-2000 chars), `refundAmount` (optional, >= 0)
   - 404 if ticket not found, 409 if already resolved
@@ -77,18 +80,12 @@ Phase 4 commit pending
 - Web dashboard data fetching
 
 ## What is broken
-- Nothing verified as broken
+- Nothing currently verified as broken in Phase 4 webhook scope
 - DB requires Docker (postgres:15-alpine on port 5432) — see local-setup.md
 - `reply.getResponseTime()` deprecation warning in Fastify 4 request logger — cosmetic, no impact
 
 ## Next exact task
-Phase 5:
-- JWT auth middleware (protect all /api/* routes)
-- n8n callback handler (POST /api/webhooks/n8n)
-- External sync wrappers (Klaviyo, Meta, Merchant Center)
-- Ad-spend allocation in order economics
-- Web dashboard data fetching
-- Shopify product publish / inventory sync
+Hold on Phase 5 until this Phase 4 webhook bugfix pass is accepted.
 
 ## Files most relevant
 

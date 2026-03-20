@@ -26,6 +26,8 @@ import { createRun, completeRun, failRun } from "../../lib/utils/workflow.js";
 import {
   upsertCustomerFromWebhook,
   ingestOrderFromWebhook,
+  type ShopifyCustomerPayload,
+  type ShopifyOrderPayload,
 } from "../../lib/services/shopify-ingestion.js";
 
 // ── Shopify header schema ─────────────────────────────────────────────────────
@@ -134,7 +136,42 @@ const webhooksRoute: FastifyPluginAsync = async (fastify) => {
       return reply.status(400).send(err("Webhook payload is not valid JSON"));
     }
 
-    // ── 4. Idempotency ─────────────────────────────────────────────────────
+    // ── 4. Validate payload for handled topics before idempotency/workflows ─
+    let orderPayload: ShopifyOrderPayload | null = null;
+    let customerPayload: ShopifyCustomerPayload | null = null;
+
+    if (
+      topic === "orders/create" ||
+      topic === "orders/paid" ||
+      topic === "orders/updated"
+    ) {
+      const orderParsed = ShopifyOrderSchema.safeParse(parsedBody);
+      if (!orderParsed.success) {
+        return reply
+          .status(400)
+          .send(err("Invalid Shopify order payload", orderParsed.error.issues));
+      }
+      orderPayload = orderParsed.data;
+
+      const customerEmail = orderPayload.customer?.email ?? orderPayload.email ?? null;
+      if (!customerEmail) {
+        return reply
+          .status(400)
+          .send(err("Order webhook payload must include a customer email"));
+      }
+    } else if (topic === "customers/create" || topic === "customers/update") {
+      const customerParsed = ShopifyCustomerSchema.safeParse(parsedBody);
+      if (!customerParsed.success) {
+        return reply
+          .status(400)
+          .send(
+            err("Invalid Shopify customer payload", customerParsed.error.issues)
+          );
+      }
+      customerPayload = customerParsed.data;
+    }
+
+    // ── 5. Idempotency ─────────────────────────────────────────────────────
     //  Key preference: Shopify's own webhook ID -> topic + body fingerprint.
     const idempotencyKey =
       webhookId ?? `${topic}:${rawBody.toString("base64").slice(0, 64)}`;
@@ -169,7 +206,7 @@ const webhooksRoute: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    // ── 5. Persist inbound Event ───────────────────────────────────────────
+    // ── 6. Persist inbound Event ───────────────────────────────────────────
     const event = existingEvent
       ? existingEvent
       : await fastify.db.event.create({
@@ -185,7 +222,7 @@ const webhooksRoute: FastifyPluginAsync = async (fastify) => {
           },
         });
 
-    // ── 6. Create WorkflowRun ──────────────────────────────────────────────
+    // ── 7. Create WorkflowRun ──────────────────────────────────────────────
     const run = await createRun(
       fastify.db,
       `shopify/${topic}`,
@@ -193,27 +230,21 @@ const webhooksRoute: FastifyPluginAsync = async (fastify) => {
       idempotencyKey
     );
 
-    // ── 7. Dispatch by topic ───────────────────────────────────────────────
+    // ── 8. Dispatch by topic ───────────────────────────────────────────────
     try {
       if (
         topic === "orders/create" ||
         topic === "orders/paid" ||
         topic === "orders/updated"
       ) {
-        const orderParsed = ShopifyOrderSchema.safeParse(parsedBody);
-        if (!orderParsed.success) {
-          throw new Error(
-            `Invalid order payload: ${JSON.stringify(orderParsed.error.issues)}`
-          );
+        if (!orderPayload) {
+          throw new Error("Order webhook payload missing after validation");
         }
-        const orderPayload = orderParsed.data;
 
         const customerEmail =
           orderPayload.customer?.email ?? orderPayload.email ?? null;
         if (!customerEmail) {
-          throw new Error(
-            "Order webhook has no customer email — cannot ingest"
-          );
+          throw new Error("Order webhook payload missing customer email after validation");
         }
 
         let customer;
@@ -256,13 +287,9 @@ const webhooksRoute: FastifyPluginAsync = async (fastify) => {
         topic === "customers/create" ||
         topic === "customers/update"
       ) {
-        const customerParsed = ShopifyCustomerSchema.safeParse(parsedBody);
-        if (!customerParsed.success) {
-          throw new Error(
-            `Invalid customer payload: ${JSON.stringify(customerParsed.error.issues)}`
-          );
+        if (!customerPayload) {
+          throw new Error("Customer webhook payload missing after validation");
         }
-        const customerPayload = customerParsed.data;
 
         if (!customerPayload.email) {
           fastify.log.warn({ topic }, "Customer webhook has no email — skipping");
