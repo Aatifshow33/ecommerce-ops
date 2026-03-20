@@ -1,13 +1,13 @@
 # Current State
 
 ## Current phase
-Phase 5 complete
+Phase 6 complete
 
 ## Owner
 Codex + Claude Code
 
 ## Last verified commit
-124c321 (phase 4 hardening); phase 5 pending commit
+6ecad00 feat: add core write mutations and refine service layer (phase 5); phase 6 pending commit
 
 ## What is complete
 
@@ -54,6 +54,17 @@ Codex + Claude Code
 - Verification script added for Shopify webhook behavior
 - Web build stabilized by forcing production env in `apps/web` build script so recursive/root builds no longer fail when parent shell has a non-production `NODE_ENV`
 
+### Phase 6
+- Dashboard mutation wiring: candidates, products, and support pages now have live create/update flows
+- `apps/web/src/lib/actions.ts` added — `"use server"` module with `createCandidateAction`, `updateCandidateAction`, `createProductAction`, `updateProductAction`, `resolveTicketAction`; all call the Fastify API and call `revalidatePath` on success
+- `CreateCandidateForm` / `CreateProductForm` — `"use client"` inline forms; collapsed by default, expand on button click, show validation error inline, close and refresh on success
+- `CandidateStatusSelect` / `ProductStatusSelect` — `"use client"` inline selects with optimistic update and automatic revert on error
+- `ResolveTicketForm` — `"use client"` inline form per unresolved ticket; handles 409 already-resolved gracefully
+- Support page rewritten: real ticket list from API with open/total count in header; unresolved tickets show inline resolve form
+- `getTickets()` and `TicketSummary` added to `apps/web/src/lib/api.ts`
+- All pages remain `force-dynamic` server components; client components are small islands embedded in the server component render tree
+- `router.refresh()` called after successful mutations to trigger server component re-render with fresh API data
+
 ### Phase 5
 - `POST /api/candidates` and `PATCH /api/candidates/:id` implemented
 - `POST /api/products` and `PATCH /api/products/:id` implemented
@@ -81,7 +92,7 @@ Codex + Claude Code
 - Local Prisma workflow currently depends on `.env` being available in `apps/api/.env`
 
 ## Next exact task
-Phase 6 candidates:
+Phase 7 candidates:
 - JWT/auth middleware (protect write routes)
 - Supplier write mutations (`POST /api/suppliers`, `PATCH /api/suppliers/:id`)
 - Creative write mutations (`POST /api/creatives`, `PATCH /api/creatives/:id`)
@@ -92,6 +103,14 @@ Phase 6 candidates:
 Do not implement yet:
 - Klaviyo/Meta/Merchant integrations
 - Advanced queue/background job architecture
+
+## Files most relevant — Phase 6 additions
+- `apps/web/src/lib/actions.ts`
+- `apps/web/src/components/candidates/CreateCandidateForm.tsx`
+- `apps/web/src/components/candidates/CandidateStatusSelect.tsx`
+- `apps/web/src/components/products/CreateProductForm.tsx`
+- `apps/web/src/components/products/ProductStatusSelect.tsx`
+- `apps/web/src/components/tickets/ResolveTicketForm.tsx`
 
 ## Files most relevant
 - `apps/api/prisma/schema.prisma`

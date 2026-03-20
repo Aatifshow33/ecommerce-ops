@@ -93,3 +93,17 @@ export async function getProducts(limit = 20) {
 export async function getOrders(limit = 20) {
   return fetchList<OrderSummary>("/api/orders", { limit: String(limit) });
 }
+
+export interface TicketSummary {
+  id: string;
+  issueType: string;
+  source: string;
+  resolvedAt: string | null;
+  createdAt: string;
+  customer?: { id: string; email: string } | null;
+  order?: { id: string; orderNumber: string } | null;
+}
+
+export async function getTickets(limit = 40) {
+  return fetchList<TicketSummary>("/api/tickets", { limit: String(limit) });
+}

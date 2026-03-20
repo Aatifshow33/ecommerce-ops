@@ -1,26 +1,33 @@
 import { getProducts } from "../../lib/api";
+import { CreateProductForm } from "../../components/products/CreateProductForm";
+import { ProductStatusSelect } from "../../components/products/ProductStatusSelect";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProductsPage() {
-  const result = await getProducts(20);
+  const result = await getProducts(50);
   const products = result?.items ?? [];
   const total = result?.total ?? 0;
 
   return (
     <div className="p-8">
-      <div className="mb-6 flex items-baseline gap-3">
-        <h1 className="text-xl font-semibold text-white">Products</h1>
-        {total > 0 && (
-          <span className="text-sm text-[#8b8fa8]">{total} total</span>
-        )}
+      {/* Header */}
+      <div className="mb-6 flex items-center justify-between">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-xl font-semibold text-white">Products</h1>
+          {total > 0 && (
+            <span className="text-sm text-[#8b8fa8]">{total} total</span>
+          )}
+        </div>
+        <CreateProductForm />
       </div>
 
+      {/* Table / empty state */}
       {products.length === 0 ? (
         <p className="text-sm text-[#8b8fa8]">
           {result === null
             ? "API unavailable — start the API server."
-            : "No products found."}
+            : "No products yet — add one above."}
         </p>
       ) : (
         <div className="overflow-x-auto">
@@ -43,9 +50,10 @@ export default async function ProductsPage() {
                     {p.title}
                   </td>
                   <td className="py-3 pr-6">
-                    <span className="inline-block rounded-full bg-[#2a2d3e] px-2 py-0.5 text-xs capitalize">
-                      {p.status}
-                    </span>
+                    <ProductStatusSelect
+                      id={p.id}
+                      currentStatus={p.status}
+                    />
                   </td>
                   <td className="py-3 pr-6">
                     {p.targetPrice != null ? `$${p.targetPrice}` : "—"}

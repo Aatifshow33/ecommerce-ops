@@ -1,24 +1,33 @@
 import { getCandidates } from "../../lib/api";
+import { CreateCandidateForm } from "../../components/candidates/CreateCandidateForm";
+import { CandidateStatusSelect } from "../../components/candidates/CandidateStatusSelect";
 
 export const dynamic = "force-dynamic";
 
 export default async function CandidatesPage() {
-  const result = await getCandidates(20);
+  const result = await getCandidates(50);
   const candidates = result?.items ?? [];
   const total = result?.total ?? 0;
 
   return (
     <div className="p-8">
-      <div className="mb-6 flex items-baseline gap-3">
-        <h1 className="text-xl font-semibold text-white">Candidates</h1>
-        {total > 0 && (
-          <span className="text-sm text-[#8b8fa8]">{total} total</span>
-        )}
+      {/* Header */}
+      <div className="mb-6 flex items-center justify-between">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-xl font-semibold text-white">Candidates</h1>
+          {total > 0 && (
+            <span className="text-sm text-[#8b8fa8]">{total} total</span>
+          )}
+        </div>
+        <CreateCandidateForm />
       </div>
 
+      {/* Table / empty state */}
       {candidates.length === 0 ? (
         <p className="text-sm text-[#8b8fa8]">
-          {result === null ? "API unavailable — start the API server." : "No candidates found."}
+          {result === null
+            ? "API unavailable — start the API server."
+            : "No candidates yet — add one above."}
         </p>
       ) : (
         <div className="overflow-x-auto">
@@ -40,9 +49,10 @@ export default async function CandidatesPage() {
                   </td>
                   <td className="py-3 pr-6">{c.productFamily}</td>
                   <td className="py-3 pr-6">
-                    <span className="inline-block rounded-full bg-[#2a2d3e] px-2 py-0.5 text-xs capitalize">
-                      {c.status}
-                    </span>
+                    <CandidateStatusSelect
+                      id={c.id}
+                      currentStatus={c.status}
+                    />
                   </td>
                   <td className="py-3 pr-6">
                     {c.overallScore != null
