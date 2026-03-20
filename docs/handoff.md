@@ -1,13 +1,13 @@
 # Current State
 
 ## Current phase
-Phase 7 complete
+Phase 9 complete
 
 ## Owner
 Claude Code + Codex
 
 ## Last verified commit
-5b1a4fc
+af48053
 
 ## What is complete
 
@@ -84,6 +84,24 @@ Claude Code + Codex
 - Supplier create/update flows verified end to end
 - Repo remains build-clean and typecheck-clean
 
+### Phase 8
+- Order-side operator mutations added:
+  - PATCH /api/orders/:id for fulfillmentStatus
+  - PATCH /api/orders/:id for riskStatus
+- Ticket-side operator mutation added:
+  - PATCH /api/tickets/:id for sentiment
+- Thin route handlers preserved with service-layer ownership
+- Order and ticket mutation flows verified against real records
+- Missing order paths correctly return 404
+
+### Phase 9
+- Dashboard/operator controls wired for order and ticket workflow updates
+- OrderFulfillmentSelect added with optimistic UI + auto-revert on failure
+- OrderRiskSelect added with optimistic UI + auto-revert on failure
+- TicketSentimentSelect added with optimistic UI + auto-revert on failure
+- Order-update workflow runs surfaced in /workflow-runs
+- Operator workflow mutation layer verified end to end with clean build/typecheck
+
 ## What is intentionally stubbed
 - AI/OpenAI service layer
 - JWT/auth middleware
@@ -92,28 +110,31 @@ Claude Code + Codex
 - n8n callback handler / broader workflow pack wiring
 - full external sync layer
 - advanced queue/background job architecture
-- richer order-side operator mutations if not yet implemented
 - deeper audit-log UI visibility if not yet implemented
+- richer approval-gated commerce publishing flow
 
 ## What is broken
 - Nothing currently verified as broken
 - Fastify request logger still uses deprecated reply.getResponseTime() and should later move to reply.elapsedTime
 - Local Prisma workflow currently depends on .env being available in apps/api/.env
 - Margin Alerts card still intentionally unresolved / placeholder
+- Test/junk order 7777777 with zero totals remains in dataset and should be cleaned up in a later hygiene pass
 
 ## Next exact task
-Phase 8 only:
-- add tightly scoped order-side operator mutations if they fit the current architecture
-- refine ticket and order workflow controls where directly useful
-- improve workflow and audit visibility in the dashboard
-- harden mutation feedback, loading states, and operator guardrails
+Phase 10 only:
+- implement approval-gated Shopify publish flow
+- add Shopify service/gateway layer with clean boundaries
+- add guarded POST /api/products/:id/publish
+- persist Shopify identifiers returned from publish
+- prevent products from being marked published when Shopify calls fail
+- add audit log coverage for publish attempts and outcomes
+- add minimal operator visibility for publish state if useful and low-risk
 - keep the repo runnable
 
 Do not implement yet:
 - AI/OpenAI
 - JWT/auth
 - Klaviyo/Meta/Merchant
-- Shopify product publish
 - n8n callback sprawl
 - broad frontend redesign
 - large background job systems
@@ -126,6 +147,7 @@ Do not implement yet:
 - apps/api/src/routes/api/candidates.ts
 - apps/api/src/routes/api/products.ts
 - apps/api/src/routes/api/suppliers.ts
+- apps/api/src/routes/api/orders.ts
 - apps/api/src/lib/utils/audit.ts
 - apps/api/src/lib/utils/idempotency.ts
 - apps/api/src/lib/utils/workflow.ts
