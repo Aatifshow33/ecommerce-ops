@@ -86,6 +86,7 @@ export interface OrderSummary {
   orderNumber: string;
   financialStatus: string;
   fulfillmentStatus: string;
+  riskStatus: string;
   total: string;
   placedAt: string;
   customer?: { email: string } | null;
@@ -111,6 +112,7 @@ export interface TicketSummary {
   id: string;
   issueType: string;
   source: string;
+  sentiment: string | null;
   resolvedAt: string | null;
   createdAt: string;
   customer?: { id: string; email: string } | null;

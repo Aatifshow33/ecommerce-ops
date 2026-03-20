@@ -1,9 +1,20 @@
 import { getOrders } from "../../lib/api";
+import { OrderFulfillmentSelect } from "../../components/orders/OrderFulfillmentSelect";
+import { OrderRiskSelect } from "../../components/orders/OrderRiskSelect";
 
 export const dynamic = "force-dynamic";
 
+const FINANCIAL_COLORS: Record<string, string> = {
+  paid: "text-green-400",
+  partially_paid: "text-yellow-400",
+  pending: "text-yellow-400",
+  authorized: "text-blue-400",
+  refunded: "text-[#8b8fa8]",
+  voided: "text-[#8b8fa8]",
+};
+
 export default async function OrdersPage() {
-  const result = await getOrders(20);
+  const result = await getOrders(50);
   const orders = result?.items ?? [];
   const total = result?.total ?? 0;
 
@@ -31,6 +42,7 @@ export default async function OrdersPage() {
                 <th className="pb-3 pr-6 font-medium">Customer</th>
                 <th className="pb-3 pr-6 font-medium">Financial</th>
                 <th className="pb-3 pr-6 font-medium">Fulfillment</th>
+                <th className="pb-3 pr-6 font-medium">Risk</th>
                 <th className="pb-3 pr-6 font-medium">Total</th>
                 <th className="pb-3 font-medium">Placed</th>
               </tr>
@@ -38,19 +50,36 @@ export default async function OrdersPage() {
             <tbody className="divide-y divide-[#2a2d3e]">
               {orders.map((o) => (
                 <tr key={o.id} className="text-[#c9cdd9]">
-                  <td className="py-3 pr-6 font-medium text-white">
+                  <td className="py-3 pr-6 font-mono text-xs font-medium text-white">
                     #{o.orderNumber}
                   </td>
-                  <td className="py-3 pr-6">{o.customer?.email ?? "—"}</td>
-                  <td className="py-3 pr-6 capitalize">
+                  <td className="py-3 pr-6 text-xs">
+                    {o.customer?.email ?? "—"}
+                  </td>
+                  <td className={`py-3 pr-6 text-xs capitalize ${FINANCIAL_COLORS[o.financialStatus] ?? "text-[#c9cdd9]"}`}>
                     {o.financialStatus.replace(/_/g, " ")}
                   </td>
-                  <td className="py-3 pr-6 capitalize">
-                    {o.fulfillmentStatus.replace(/_/g, " ")}
+                  <td className="py-3 pr-6">
+                    <OrderFulfillmentSelect
+                      orderId={o.id}
+                      initialStatus={o.fulfillmentStatus}
+                    />
                   </td>
-                  <td className="py-3 pr-6">${o.total}</td>
-                  <td className="py-3 text-[#8b8fa8]">
-                    {new Date(o.placedAt).toLocaleDateString()}
+                  <td className="py-3 pr-6">
+                    <OrderRiskSelect
+                      orderId={o.id}
+                      initialStatus={o.riskStatus}
+                    />
+                  </td>
+                  <td className="py-3 pr-6 text-xs font-mono">
+                    ${Number(o.total).toFixed(2)}
+                  </td>
+                  <td className="py-3 text-xs text-[#8b8fa8]">
+                    {new Date(o.placedAt).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
                   </td>
                 </tr>
               ))}

@@ -24,5 +24,14 @@ export const CreateTicketSchema = TicketSchema.omit({
   autoResolutionEligible: z.boolean().optional(),
 });
 
+/** Operator-settable ticket fields only. */
+export const UpdateTicketSchema = z.object({
+  sentiment: z
+    .enum(Object.values(Sentiment) as [string, ...string[]])
+    .nullable()
+    .optional(),
+});
+
 export type Ticket = z.infer<typeof TicketSchema>;
 export type CreateTicket = z.infer<typeof CreateTicketSchema>;
+export type UpdateTicket = z.infer<typeof UpdateTicketSchema>;

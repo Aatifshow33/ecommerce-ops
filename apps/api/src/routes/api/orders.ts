@@ -1,7 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Prisma } from "@prisma/client";
-import { PaginationQuerySchema, OrderFilterSchema } from "@ecommerce-ops/shared";
+import { PaginationQuerySchema, OrderFilterSchema, UpdateOrderSchema } from "@ecommerce-ops/shared";
 import { paginated, ok, err } from "../../lib/response.js";
+import { updateOrder } from "../../lib/services/order-service.js";
 
 const ordersRoute: FastifyPluginAsync = async (fastify) => {
   // GET /api/orders
@@ -73,6 +74,20 @@ const ordersRoute: FastifyPluginAsync = async (fastify) => {
       return reply.status(404).send(err("Order not found"));
     }
 
+    return reply.send(ok(order));
+  });
+
+  // PATCH /api/orders/:id — operator mutations (fulfillmentStatus, riskStatus only)
+  fastify.patch<{ Params: { id: string }; Body: unknown }>("/:id", async (request, reply) => {
+    const parsed = UpdateOrderSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send(err("Invalid request body", parsed.error.issues));
+    }
+    if (Object.keys(parsed.data).length === 0) {
+      return reply.status(400).send(err("Request body must include at least one field to update"));
+    }
+    const order = await updateOrder(fastify.db, request.params.id, parsed.data);
+    if (!order) return reply.status(404).send(err("Order not found"));
     return reply.send(ok(order));
   });
 };

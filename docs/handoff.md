@@ -1,13 +1,13 @@
 # Current State
 
 ## Current phase
-Phase 7 complete
+Phase 8 complete
 
 ## Owner
 Claude Code + Codex
 
 ## Last verified commit
-65f347b (phase 6); phase 7 pending commit
+phase 8 complete; pending commit `feat: refine order and ticket operator workflows`
 
 ## What is complete
 
@@ -83,6 +83,22 @@ Claude Code + Codex
 - `getSuppliers()`, `getWorkflowRuns()` added to api.ts
 - All new pages registered as `force-dynamic`; build remains green (7 dynamic routes)
 
+### Phase 8
+- `UpdateOrderSchema` added to `packages/shared/src/schemas/order.ts`: operator-mutable fields only (`fulfillmentStatus`, `riskStatus`); `financialStatus` intentionally excluded (payment-processor driven)
+- `UpdateTicketSchema` added to `packages/shared/src/schemas/ticket.ts`: `sentiment` field only (separate from existing resolve flow)
+- `PATCH /api/orders/:id` implemented in `apps/api/src/routes/api/orders.ts`; delegates to `order-service.ts`
+- `order-service.ts` created with `updateOrder`: wrapped in WorkflowRun (`order-update` / `manual`) + audit log with before/after snapshots
+- `PATCH /api/tickets/:id` added in `apps/api/src/routes/api/tickets.ts` (coexists cleanly with `PATCH /:id/resolve`; Fastify routes more-specific path correctly); inline Prisma update + audit log
+- `updateOrderAction` / `updateTicketSentimentAction` added to `apps/web/src/lib/actions.ts`
+- `OrderFulfillmentSelect` client component: optimistic update + auto-revert on failure; color-coded (unfulfilled=yellow, partially_fulfilled=blue, fulfilled=green, cancelled=gray)
+- `OrderRiskSelect` client component: optimistic update + auto-revert; color-coded (low=green, medium=yellow, high=orange, flagged=red)
+- `TicketSentimentSelect` client component: optimistic update + auto-revert; null/"— sentiment" option; color-coded (positive=green, neutral=gray, negative=red)
+- Orders page rewired: `OrderFulfillmentSelect` and `OrderRiskSelect` inline per row; `financialStatus` read-only color-coded; limit bumped to 50
+- Support page updated: `TicketSentimentSelect` for unresolved tickets; static color-coded sentiment display for resolved tickets
+- `riskStatus` added to `OrderSummary`; `sentiment` added to `TicketSummary` in `apps/web/src/lib/api.ts`
+- Order-update workflow runs verified appearing in `/workflow-runs` feed with `status: "completed"`
+- Build remains green: 8 dynamic routes (`/`, `/candidates`, `/products`, `/orders`, `/suppliers`, `/support`, `/workflow-runs`, `/workflow-runs` implicit)
+
 ## What is intentionally stubbed
 - AI/OpenAI service layer
 - JWT/auth middleware
@@ -100,11 +116,10 @@ Claude Code + Codex
 - Local Prisma workflow currently depends on .env being available in apps/api/.env
 
 ## Next exact task
-Phase 8 candidates:
+Phase 9 candidates:
 - creative write mutations (POST /api/creatives, PATCH /api/creatives/:id) if prioritised
 - margin alert logic / low-margin product surfacing
 - supplier sample status workflow (requested → received → rejected)
-- order fulfillment status surfacing on orders page
 - richer workflow run detail view
 
 Do not implement yet:

@@ -1,5 +1,6 @@
 import { getTickets } from "../../lib/api";
 import { ResolveTicketForm } from "../../components/tickets/ResolveTicketForm";
+import { TicketSentimentSelect } from "../../components/tickets/TicketSentimentSelect";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,7 @@ export default async function SupportPage() {
                 <th className="pb-3 pr-6 font-medium">Issue</th>
                 <th className="pb-3 pr-6 font-medium">Source</th>
                 <th className="pb-3 pr-6 font-medium">Order</th>
+                <th className="pb-3 pr-6 font-medium">Sentiment</th>
                 <th className="pb-3 pr-6 font-medium">Created</th>
                 <th className="pb-3 font-medium">Action</th>
               </tr>
@@ -57,15 +59,27 @@ export default async function SupportPage() {
             <tbody className="divide-y divide-[#2a2d3e]">
               {tickets.map((t) => (
                 <tr key={t.id} className="align-top text-[#c9cdd9]">
-                  <td className="py-3 pr-6 text-white">
+                  <td className="py-3 pr-6 text-white text-xs">
                     {t.customer?.email ?? "—"}
                   </td>
-                  <td className="py-3 pr-6">
+                  <td className="py-3 pr-6 text-xs">
                     {formatIssueType(t.issueType)}
                   </td>
-                  <td className="py-3 pr-6 capitalize">{t.source}</td>
+                  <td className="py-3 pr-6 text-xs capitalize">{t.source}</td>
                   <td className="py-3 pr-6 font-mono text-xs">
                     {t.order?.orderNumber ?? "—"}
+                  </td>
+                  <td className="py-3 pr-6">
+                    {t.resolvedAt !== null ? (
+                      <span className={`text-xs capitalize ${t.sentiment === "positive" ? "text-green-400" : t.sentiment === "negative" ? "text-red-400" : "text-[#8b8fa8]"}`}>
+                        {t.sentiment ?? "—"}
+                      </span>
+                    ) : (
+                      <TicketSentimentSelect
+                        ticketId={t.id}
+                        initialSentiment={t.sentiment}
+                      />
+                    )}
                   </td>
                   <td className="py-3 pr-6 text-xs text-[#8b8fa8]">
                     {formatDate(t.createdAt)}

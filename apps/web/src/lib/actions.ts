@@ -186,7 +186,27 @@ export async function updateSupplierAction(
   return result;
 }
 
+// ── Orders ────────────────────────────────────────────────────────────────────
+
+export async function updateOrderAction(
+  id: string,
+  fields: Record<string, unknown>
+): Promise<ActionResult> {
+  const result = await apiPatch(`/api/orders/${id}`, fields);
+  if ("success" in result) revalidatePath("/orders");
+  return result;
+}
+
 // ── Tickets ───────────────────────────────────────────────────────────────────
+
+export async function updateTicketSentimentAction(
+  id: string,
+  sentiment: string | null
+): Promise<ActionResult> {
+  const result = await apiPatch(`/api/tickets/${id}`, { sentiment });
+  if ("success" in result) revalidatePath("/support");
+  return result;
+}
 
 export async function resolveTicketAction(
   id: string,

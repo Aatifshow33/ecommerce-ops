@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { PaginationQuerySchema, TicketFilterSchema } from "@ecommerce-ops/shared";
+import { PaginationQuerySchema, TicketFilterSchema, UpdateTicketSchema } from "@ecommerce-ops/shared";
 import { paginated, ok, err } from "../../lib/response.js";
 import { writeAudit } from "../../lib/utils/audit.js";
 import { createRun, completeRun, failRun } from "../../lib/utils/workflow.js";
@@ -65,6 +65,50 @@ const ticketsRoute: FastifyPluginAsync = async (fastify) => {
     }
 
     return reply.send(ok(ticket));
+  });
+
+  // PATCH /api/tickets/:id — operator field updates (sentiment only)
+  fastify.patch<{ Params: { id: string }; Body: unknown }>("/:id", async (request, reply) => {
+    const parsed = UpdateTicketSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send(err("Invalid request body", parsed.error.issues));
+    }
+    if (Object.keys(parsed.data).length === 0) {
+      return reply.status(400).send(err("Request body must include at least one field to update"));
+    }
+
+    const ticket = await fastify.db.ticket.findUnique({
+      where: { id: request.params.id },
+    });
+    if (!ticket) {
+      return reply.status(404).send(err("Ticket not found"));
+    }
+
+    const updated = await fastify.db.ticket.update({
+      where: { id: request.params.id },
+      data: {
+        ...(parsed.data.sentiment !== undefined && {
+          sentiment: parsed.data.sentiment as Prisma.TicketUpdateInput["sentiment"],
+        }),
+      },
+      include: {
+        customer: { select: { id: true, email: true } },
+        order: { select: { id: true, orderNumber: true } },
+      },
+    });
+
+    await writeAudit({
+      db: fastify.db,
+      entityType: "ticket",
+      entityId: updated.id,
+      action: "update",
+      actorType: "system",
+      actorRef: "api",
+      before: { sentiment: ticket.sentiment },
+      after: { sentiment: updated.sentiment },
+    });
+
+    return reply.send(ok(updated));
   });
 
   // PATCH /api/tickets/:id/resolve

@@ -36,5 +36,19 @@ export const OrderItemSchema = z.object({
   createdAt: z.coerce.date(),
 });
 
+/**
+ * Operator-mutable order fields only.
+ * financialStatus is payment-processor driven — excluded intentionally.
+ */
+export const UpdateOrderSchema = z.object({
+  fulfillmentStatus: z
+    .enum(Object.values(FulfillmentStatus) as [string, ...string[]])
+    .optional(),
+  riskStatus: z
+    .enum(Object.values(RiskStatus) as [string, ...string[]])
+    .optional(),
+});
+
 export type Order = z.infer<typeof OrderSchema>;
 export type OrderItem = z.infer<typeof OrderItemSchema>;
+export type UpdateOrder = z.infer<typeof UpdateOrderSchema>;
