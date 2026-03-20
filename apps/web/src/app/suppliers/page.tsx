@@ -1,6 +1,7 @@
 import { getSuppliers } from "../../lib/api";
 import { CreateSupplierForm } from "../../components/suppliers/CreateSupplierForm";
 import { SupplierVerificationSelect } from "../../components/suppliers/SupplierVerificationSelect";
+import { SupplierSampleStatusSelect } from "../../components/suppliers/SupplierSampleStatusSelect";
 
 export const dynamic = "force-dynamic";
 
@@ -61,8 +62,11 @@ export default async function SuppliersPage() {
                       initialStatus={s.verificationStatus}
                     />
                   </td>
-                  <td className="py-3 pr-6 text-xs capitalize">
-                    {s.sampleStatus.replace(/_/g, " ")}
+                  <td className="py-3 pr-6">
+                    <SupplierSampleStatusSelect
+                      supplierId={s.id}
+                      initialStatus={s.sampleStatus}
+                    />
                   </td>
                   <td className="py-3 pr-6 text-xs font-mono">
                     {s.unitCost !== null ? `$${Number(s.unitCost).toFixed(2)}` : "—"}

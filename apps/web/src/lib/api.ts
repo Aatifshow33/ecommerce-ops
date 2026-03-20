@@ -143,6 +143,7 @@ export interface WorkflowRunSummary {
   id: string;
   workflowName: string;
   triggerType: string;
+  triggerRef: string | null;
   status: string;
   startedAt: string | null;
   completedAt: string | null;
@@ -154,4 +155,22 @@ export async function getWorkflowRuns(limit = 30) {
   return fetchList<WorkflowRunSummary>("/api/workflows/runs", {
     limit: String(limit),
   });
+}
+
+export interface CreativeSummary {
+  id: string;
+  productId: string;
+  format: string;
+  angle: string | null;
+  hook: string | null;
+  status: string;
+  ctr: number | null;
+  roas: number | null;
+  cpa: string | null;
+  createdAt: string;
+  product?: { id: string; sku: string; title: string } | null;
+}
+
+export async function getCreatives(limit = 50) {
+  return fetchList<CreativeSummary>("/api/creatives", { limit: String(limit) });
 }

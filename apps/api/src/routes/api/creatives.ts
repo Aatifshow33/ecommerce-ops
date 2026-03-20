@@ -1,7 +1,12 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Prisma } from "@prisma/client";
-import { PaginationQuerySchema } from "@ecommerce-ops/shared";
+import {
+  PaginationQuerySchema,
+  CreateCreativeAssetSchema,
+  UpdateCreativeAssetSchema,
+} from "@ecommerce-ops/shared";
 import { paginated, ok, err } from "../../lib/response.js";
+import { createCreativeAsset, updateCreativeAsset } from "../../lib/services/creative-service.js";
 import { z } from "zod";
 
 const CreativeFilterSchema = z.object({
@@ -61,14 +66,38 @@ const creativesRoute: FastifyPluginAsync = async (fastify) => {
     return reply.send(ok(creative));
   });
 
-  // POST /api/creatives — Phase 4
-  fastify.post("/", async (_request, reply) => {
-    return reply.status(501).send(err("Not implemented — Phase 4"));
+  // POST /api/creatives
+  fastify.post<{ Body: unknown }>("/", async (request, reply) => {
+    const parsed = CreateCreativeAssetSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send(err("Invalid request body", parsed.error.issues));
+    }
+
+    const product = await fastify.db.product.findUnique({
+      where: { id: parsed.data.productId },
+    });
+    if (!product) {
+      return reply.status(422).send(err("Product not found for given productId"));
+    }
+
+    const creative = await createCreativeAsset(fastify.db, parsed.data);
+    return reply.status(201).send(ok(creative));
   });
 
-  // PATCH /api/creatives/:id — Phase 4
-  fastify.patch<{ Params: { id: string } }>("/:id", async (_request, reply) => {
-    return reply.status(501).send(err("Not implemented — Phase 4"));
+  // PATCH /api/creatives/:id
+  fastify.patch<{ Params: { id: string }; Body: unknown }>("/:id", async (request, reply) => {
+    const parsed = UpdateCreativeAssetSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send(err("Invalid request body", parsed.error.issues));
+    }
+    if (Object.keys(parsed.data).length === 0) {
+      return reply.status(400).send(err("Request body must include at least one field to update"));
+    }
+
+    const creative = await updateCreativeAsset(fastify.db, request.params.id, parsed.data);
+    if (!creative) return reply.status(404).send(err("Creative asset not found"));
+
+    return reply.send(ok(creative));
   });
 };
 

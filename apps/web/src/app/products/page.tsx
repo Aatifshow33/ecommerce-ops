@@ -4,10 +4,16 @@ import { ProductStatusSelect } from "../../components/products/ProductStatusSele
 
 export const dynamic = "force-dynamic";
 
+const LOW_MARGIN_THRESHOLD = 0.3;
+
 export default async function ProductsPage() {
   const result = await getProducts(50);
   const products = result?.items ?? [];
   const total = result?.total ?? 0;
+
+  const lowMargin = products.filter(
+    (p) => p.grossMarginTarget === null || p.grossMarginTarget < LOW_MARGIN_THRESHOLD
+  ).length;
 
   return (
     <div className="p-8">
@@ -16,7 +22,12 @@ export default async function ProductsPage() {
         <div className="flex items-baseline gap-3">
           <h1 className="text-xl font-semibold text-white">Products</h1>
           {total > 0 && (
-            <span className="text-sm text-[#8b8fa8]">{total} total</span>
+            <span className="text-sm text-[#8b8fa8]">
+              {lowMargin > 0 && (
+                <span className="text-orange-400">{lowMargin} low margin · </span>
+              )}
+              {total} total
+            </span>
           )}
         </div>
         <CreateProductForm />
@@ -59,9 +70,24 @@ export default async function ProductsPage() {
                     {p.targetPrice != null ? `$${p.targetPrice}` : "—"}
                   </td>
                   <td className="py-3 pr-6">
-                    {p.grossMarginTarget != null
-                      ? `${(p.grossMarginTarget * 100).toFixed(1)}%`
-                      : "—"}
+                    {p.grossMarginTarget != null ? (
+                      <span
+                        className={
+                          p.grossMarginTarget < LOW_MARGIN_THRESHOLD
+                            ? "font-medium text-orange-400"
+                            : "text-[#c9cdd9]"
+                        }
+                      >
+                        {(p.grossMarginTarget * 100).toFixed(1)}%
+                        {p.grossMarginTarget < LOW_MARGIN_THRESHOLD && (
+                          <span className="ml-1 rounded bg-orange-900/40 px-1 py-0.5 text-[10px] text-orange-400">
+                            low
+                          </span>
+                        )}
+                      </span>
+                    ) : (
+                      <span className="text-[#555a75]">—</span>
+                    )}
                   </td>
                   <td className="py-3">
                     {p.supplier?.supplierName ?? "—"}

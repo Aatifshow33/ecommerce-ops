@@ -1,13 +1,13 @@
 # Current State
 
 ## Current phase
-Phase 8 complete
+Phase 9 complete
 
 ## Owner
 Claude Code + Codex
 
 ## Last verified commit
-phase 8 complete; pending commit `feat: refine order and ticket operator workflows`
+phase 9 complete; pending commit `feat: implement creative write flows, margin alerts, and supplier sample workflow`
 
 ## What is complete
 
@@ -99,6 +99,22 @@ phase 8 complete; pending commit `feat: refine order and ticket operator workflo
 - Order-update workflow runs verified appearing in `/workflow-runs` feed with `status: "completed"`
 - Build remains green: 8 dynamic routes (`/`, `/candidates`, `/products`, `/orders`, `/suppliers`, `/support`, `/workflow-runs`, `/workflow-runs` implicit)
 
+### Phase 9
+- `CreateCreativeAssetSchema` fixed: rewritten as explicit `z.object()` — same nullable-but-required fix as candidates/products/suppliers
+- `creative-service.ts` created: `createCreativeAsset` / `updateCreativeAsset` with `toDecimal` for `cpa`, audit logs
+- `POST /api/creatives` + `PATCH /api/creatives/:id` implemented; 501 stubs replaced; productId FK validated (422 on missing product)
+- `CreativeSummary` interface + `getCreatives()` added to `apps/web/src/lib/api.ts`
+- `createCreativeAction` / `updateCreativeStatusAction` added to `apps/web/src/lib/actions.ts`
+- `CreativeStatusSelect` client component: optimistic update + auto-revert; color-coded (draft=gray, review=yellow, approved=blue, live=green, paused=orange, archived=dim)
+- `CreateCreativeForm` client component: product dropdown (populated from API), format + angle selects, optional hook field
+- Creatives page fully wired: live data table (product/sku, format, angle, hook, status inline select, CTR%, ROAS, created); live count + `N live` in header
+- Margin alert: products page header shows `N low margin` (orange) count; margin cell shows orange value + `low` badge for `grossMarginTarget < 30%` or null
+- `SupplierSampleStatusSelect` client component: optimistic update + auto-revert; color-coded (not_requested=gray, requested=yellow, received=green, rejected=red)
+- Suppliers page: Sample column replaced static text with `SupplierSampleStatusSelect` inline dropdown
+- Workflow runs page: `Ref` column added showing `triggerRef` (the entity UUID that triggered the run, e.g. order ID for order-update runs)
+- `triggerRef` added to `WorkflowRunSummary` interface in `apps/web/src/lib/api.ts`
+- Build remains green: 9 dynamic routes (`/`, `/candidates`, `/products`, `/orders`, `/creatives`, `/suppliers`, `/support`, `/workflow-runs`, plus static stubs)
+
 ## What is intentionally stubbed
 - AI/OpenAI service layer
 - JWT/auth middleware
@@ -107,8 +123,6 @@ phase 8 complete; pending commit `feat: refine order and ticket operator workflo
 - n8n callback handler / broader workflow pack wiring
 - full external sync layer
 - advanced queue/background job architecture
-- creative write mutations (POST/PATCH /api/creatives still 501)
-- margin alert logic
 
 ## What is broken
 - Nothing currently verified as broken
@@ -116,11 +130,11 @@ phase 8 complete; pending commit `feat: refine order and ticket operator workflo
 - Local Prisma workflow currently depends on .env being available in apps/api/.env
 
 ## Next exact task
-Phase 9 candidates:
-- creative write mutations (POST /api/creatives, PATCH /api/creatives/:id) if prioritised
-- margin alert logic / low-margin product surfacing
-- supplier sample status workflow (requested → received → rejected)
-- richer workflow run detail view
+Phase 10 candidates:
+- Richer workflow run detail view (drill-down page or expanded row with full audit trail)
+- Dashboard home: wire Margin Alerts stat card (count products with grossMarginTarget < 30%)
+- Creative performance metrics ingest (CTR/ROAS/CPA write-back from ad platform)
+- Order fulfillment detail view / order line items surfacing
 
 Do not implement yet:
 - AI/OpenAI
@@ -153,10 +167,14 @@ Do not implement yet:
 - apps/web/src/app/candidates/page.tsx
 - apps/web/src/app/products/page.tsx
 - apps/web/src/app/support/page.tsx
+- apps/web/src/app/creatives/page.tsx
 - apps/web/src/components/
 - packages/shared/src/schemas/supplier.ts
 - packages/shared/src/schemas/candidate.ts
 - packages/shared/src/schemas/product.ts
+- packages/shared/src/schemas/creative.ts
+- apps/api/src/routes/api/creatives.ts
+- apps/api/src/lib/services/creative-service.ts
 - docs/api-contracts.md
 - docs/architecture.md
 - docs/local-setup.md

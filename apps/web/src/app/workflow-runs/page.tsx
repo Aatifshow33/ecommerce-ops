@@ -58,6 +58,7 @@ export default async function WorkflowRunsPage() {
               <tr className="border-b border-[#2a2d3e] text-left text-xs text-[#8b8fa8] uppercase tracking-wider">
                 <th className="pb-3 pr-6 font-medium">Workflow</th>
                 <th className="pb-3 pr-6 font-medium">Trigger</th>
+                <th className="pb-3 pr-6 font-medium">Ref</th>
                 <th className="pb-3 pr-6 font-medium">Status</th>
                 <th className="pb-3 pr-6 font-medium">Started</th>
                 <th className="pb-3 pr-6 font-medium">Completed</th>
@@ -71,6 +72,9 @@ export default async function WorkflowRunsPage() {
                     {r.workflowName}
                   </td>
                   <td className="py-3 pr-6 text-xs capitalize">{r.triggerType}</td>
+                  <td className="py-3 pr-6 font-mono text-xs text-[#8b8fa8] max-w-[120px] truncate">
+                    {r.triggerRef ?? "—"}
+                  </td>
                   <td
                     className={`py-3 pr-6 text-xs font-medium capitalize ${STATUS_COLORS[r.status] ?? "text-[#8b8fa8]"}`}
                   >

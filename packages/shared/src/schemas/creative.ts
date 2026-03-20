@@ -19,12 +19,21 @@ export const CreativeAssetSchema = z.object({
   updatedAt: z.coerce.date(),
 });
 
-export const CreateCreativeAssetSchema = CreativeAssetSchema.omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-}).extend({
+export const CreateCreativeAssetSchema = z.object({
+  // Required
+  productId: z.string().uuid(),
+  format: z.enum(Object.values(CreativeFormat) as [string, ...string[]]),
+  // Optional / nullable
+  angle: z.enum(Object.values(CreativeAngle) as [string, ...string[]]).nullable().optional(),
+  hook: z.string().nullable().optional(),
+  primaryClaim: z.string().nullable().optional(),
   status: z.enum(Object.values(CreativeStatus) as [string, ...string[]]).optional(),
+  sourceFileUrl: z.string().url().nullable().optional(),
+  ctr: z.number().min(0).nullable().optional(),
+  cvr: z.number().min(0).nullable().optional(),
+  cpa: z.number().nonnegative().nullable().optional(),
+  roas: z.number().nonnegative().nullable().optional(),
+  thumbstopRate: z.number().min(0).max(1).nullable().optional(),
 });
 
 export const UpdateCreativeAssetSchema = CreateCreativeAssetSchema.partial();

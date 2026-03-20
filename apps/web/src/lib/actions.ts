@@ -138,6 +138,40 @@ export async function updateProductAction(
   return result;
 }
 
+// ── Creatives ─────────────────────────────────────────────────────────────────
+
+export async function createCreativeAction(
+  formData: FormData
+): Promise<ActionResult> {
+  const productId = (formData.get("productId") as string | null)?.trim();
+  const format = (formData.get("format") as string | null)?.trim();
+  const hook = (formData.get("hook") as string | null)?.trim();
+  const angle = (formData.get("angle") as string | null)?.trim();
+  const primaryClaim = (formData.get("primaryClaim") as string | null)?.trim();
+
+  if (!productId || !format) {
+    return { error: "Product ID and format are required" };
+  }
+
+  const body: Record<string, unknown> = { productId, format };
+  if (hook) body["hook"] = hook;
+  if (angle) body["angle"] = angle;
+  if (primaryClaim) body["primaryClaim"] = primaryClaim;
+
+  const result = await apiPost("/api/creatives", body);
+  if ("success" in result) revalidatePath("/creatives");
+  return result;
+}
+
+export async function updateCreativeStatusAction(
+  id: string,
+  fields: Record<string, unknown>
+): Promise<ActionResult> {
+  const result = await apiPatch(`/api/creatives/${id}`, fields);
+  if ("success" in result) revalidatePath("/creatives");
+  return result;
+}
+
 // ── Suppliers ─────────────────────────────────────────────────────────────────
 
 export async function createSupplierAction(
