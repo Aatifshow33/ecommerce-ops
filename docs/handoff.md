@@ -1,13 +1,13 @@
 # Current State
 
 ## Current phase
-Phase 9 complete
+Phase 7 complete
 
 ## Owner
 Claude Code + Codex
 
 ## Last verified commit
-phase 9 complete; pending commit `feat: implement creative write flows, margin alerts, and supplier sample workflow`
+5b1a4fc
 
 ## What is complete
 
@@ -71,49 +71,18 @@ phase 9 complete; pending commit `feat: implement creative write flows, margin a
 - Build remains green with dynamic pages where required
 
 ### Phase 7
-- `CreateSupplierSchema` fixed: rewritten as explicit `z.object()` so nullable optional fields use `.nullable().optional()` (same fix as candidates/products in Phase 5)
-- `POST /api/suppliers` and `PATCH /api/suppliers/:id` implemented; 501 stubs replaced
-- `supplier-service.ts` created with `createSupplier` / `updateSupplier` and audit logs; Decimal conversion for unitCost, packagingCost, shippingCostEstimate
-- Suppliers page rewritten: live data table (supplierName, country, productFamily, verificationStatus inline dropdown, sampleStatus, unitCost, moq) + `CreateSupplierForm` client island
-- `SupplierVerificationSelect` client component added with optimistic update and auto-revert on failure
-- `createSupplierAction` / `updateSupplierAction` added to `apps/web/src/lib/actions.ts`
-- Workflow runs page rewritten: real data table with workflowName, triggerType, status (color-coded), started/completed timestamps, errorMessage; running/failed counts in header
-- Dashboard home page wired to real API counts: Total Orders, Open Tickets (resolvedOnly=false), Workflow Runs all fetch live from API; graceful "—" fallback when API unreachable
-- `fetchCount` helper added to `apps/web/src/lib/api.ts` for lightweight count-only queries
-- `getSuppliers()`, `getWorkflowRuns()` added to api.ts
-- All new pages registered as `force-dynamic`; build remains green (7 dynamic routes)
-
-### Phase 8
-- `UpdateOrderSchema` added to `packages/shared/src/schemas/order.ts`: operator-mutable fields only (`fulfillmentStatus`, `riskStatus`); `financialStatus` intentionally excluded (payment-processor driven)
-- `UpdateTicketSchema` added to `packages/shared/src/schemas/ticket.ts`: `sentiment` field only (separate from existing resolve flow)
-- `PATCH /api/orders/:id` implemented in `apps/api/src/routes/api/orders.ts`; delegates to `order-service.ts`
-- `order-service.ts` created with `updateOrder`: wrapped in WorkflowRun (`order-update` / `manual`) + audit log with before/after snapshots
-- `PATCH /api/tickets/:id` added in `apps/api/src/routes/api/tickets.ts` (coexists cleanly with `PATCH /:id/resolve`; Fastify routes more-specific path correctly); inline Prisma update + audit log
-- `updateOrderAction` / `updateTicketSentimentAction` added to `apps/web/src/lib/actions.ts`
-- `OrderFulfillmentSelect` client component: optimistic update + auto-revert on failure; color-coded (unfulfilled=yellow, partially_fulfilled=blue, fulfilled=green, cancelled=gray)
-- `OrderRiskSelect` client component: optimistic update + auto-revert; color-coded (low=green, medium=yellow, high=orange, flagged=red)
-- `TicketSentimentSelect` client component: optimistic update + auto-revert; null/"— sentiment" option; color-coded (positive=green, neutral=gray, negative=red)
-- Orders page rewired: `OrderFulfillmentSelect` and `OrderRiskSelect` inline per row; `financialStatus` read-only color-coded; limit bumped to 50
-- Support page updated: `TicketSentimentSelect` for unresolved tickets; static color-coded sentiment display for resolved tickets
-- `riskStatus` added to `OrderSummary`; `sentiment` added to `TicketSummary` in `apps/web/src/lib/api.ts`
-- Order-update workflow runs verified appearing in `/workflow-runs` feed with `status: "completed"`
-- Build remains green: 8 dynamic routes (`/`, `/candidates`, `/products`, `/orders`, `/suppliers`, `/support`, `/workflow-runs`, `/workflow-runs` implicit)
-
-### Phase 9
-- `CreateCreativeAssetSchema` fixed: rewritten as explicit `z.object()` — same nullable-but-required fix as candidates/products/suppliers
-- `creative-service.ts` created: `createCreativeAsset` / `updateCreativeAsset` with `toDecimal` for `cpa`, audit logs
-- `POST /api/creatives` + `PATCH /api/creatives/:id` implemented; 501 stubs replaced; productId FK validated (422 on missing product)
-- `CreativeSummary` interface + `getCreatives()` added to `apps/web/src/lib/api.ts`
-- `createCreativeAction` / `updateCreativeStatusAction` added to `apps/web/src/lib/actions.ts`
-- `CreativeStatusSelect` client component: optimistic update + auto-revert; color-coded (draft=gray, review=yellow, approved=blue, live=green, paused=orange, archived=dim)
-- `CreateCreativeForm` client component: product dropdown (populated from API), format + angle selects, optional hook field
-- Creatives page fully wired: live data table (product/sku, format, angle, hook, status inline select, CTR%, ROAS, created); live count + `N live` in header
-- Margin alert: products page header shows `N low margin` (orange) count; margin cell shows orange value + `low` badge for `grossMarginTarget < 30%` or null
-- `SupplierSampleStatusSelect` client component: optimistic update + auto-revert; color-coded (not_requested=gray, requested=yellow, received=green, rejected=red)
-- Suppliers page: Sample column replaced static text with `SupplierSampleStatusSelect` inline dropdown
-- Workflow runs page: `Ref` column added showing `triggerRef` (the entity UUID that triggered the run, e.g. order ID for order-update runs)
-- `triggerRef` added to `WorkflowRunSummary` interface in `apps/web/src/lib/api.ts`
-- Build remains green: 9 dynamic routes (`/`, `/candidates`, `/products`, `/orders`, `/creatives`, `/suppliers`, `/support`, `/workflow-runs`, plus static stubs)
+- Supplier write flows added:
+  - POST /api/suppliers
+  - PATCH /api/suppliers/:id
+- Supplier service layer added with Decimal conversion for cost fields and audit logs
+- Suppliers page wired to live data with:
+  - create supplier form
+  - inline verification status updates
+  - supplier metadata display
+- Workflow runs page wired to real backend data with status/error visibility
+- Dashboard home cards now use live counts for orders, open tickets, and workflow runs
+- Supplier create/update flows verified end to end
+- Repo remains build-clean and typecheck-clean
 
 ## What is intentionally stubbed
 - AI/OpenAI service layer
@@ -123,18 +92,22 @@ phase 9 complete; pending commit `feat: implement creative write flows, margin a
 - n8n callback handler / broader workflow pack wiring
 - full external sync layer
 - advanced queue/background job architecture
+- richer order-side operator mutations if not yet implemented
+- deeper audit-log UI visibility if not yet implemented
 
 ## What is broken
 - Nothing currently verified as broken
 - Fastify request logger still uses deprecated reply.getResponseTime() and should later move to reply.elapsedTime
 - Local Prisma workflow currently depends on .env being available in apps/api/.env
+- Margin Alerts card still intentionally unresolved / placeholder
 
 ## Next exact task
-Phase 10 candidates:
-- Richer workflow run detail view (drill-down page or expanded row with full audit trail)
-- Dashboard home: wire Margin Alerts stat card (count products with grossMarginTarget < 30%)
-- Creative performance metrics ingest (CTR/ROAS/CPA write-back from ad platform)
-- Order fulfillment detail view / order line items surfacing
+Phase 8 only:
+- add tightly scoped order-side operator mutations if they fit the current architecture
+- refine ticket and order workflow controls where directly useful
+- improve workflow and audit visibility in the dashboard
+- harden mutation feedback, loading states, and operator guardrails
+- keep the repo runnable
 
 Do not implement yet:
 - AI/OpenAI
@@ -142,39 +115,39 @@ Do not implement yet:
 - Klaviyo/Meta/Merchant
 - Shopify product publish
 - n8n callback sprawl
+- broad frontend redesign
 - large background job systems
 
 ## Files most relevant
 - apps/api/prisma/schema.prisma
 - apps/api/prisma/seed.ts
-- apps/api/src/routes/api/suppliers.ts
+- apps/api/src/routes/api/webhooks.ts
+- apps/api/src/routes/api/tickets.ts
 - apps/api/src/routes/api/candidates.ts
 - apps/api/src/routes/api/products.ts
-- apps/api/src/routes/api/tickets.ts
-- apps/api/src/routes/api/webhooks.ts
-- apps/api/src/lib/services/supplier-service.ts
-- apps/api/src/lib/services/candidate-service.ts
-- apps/api/src/lib/services/product-service.ts
+- apps/api/src/routes/api/suppliers.ts
+- apps/api/src/lib/utils/audit.ts
+- apps/api/src/lib/utils/idempotency.ts
+- apps/api/src/lib/utils/workflow.ts
+- apps/api/src/lib/utils/shopify-verify.ts
 - apps/api/src/lib/services/economics.ts
 - apps/api/src/lib/services/shopify-ingestion.ts
-- apps/api/src/lib/utils/audit.ts
-- apps/api/src/lib/utils/workflow.ts
-- apps/web/src/lib/api.ts
+- apps/api/src/lib/services/candidate-service.ts
+- apps/api/src/lib/services/product-service.ts
+- apps/api/src/lib/services/supplier-service.ts
+- apps/api/src/scripts/verify-shopify-webhooks.ts
 - apps/web/src/lib/actions.ts
-- apps/web/src/app/page.tsx
-- apps/web/src/app/suppliers/page.tsx
-- apps/web/src/app/workflow-runs/page.tsx
 - apps/web/src/app/candidates/page.tsx
 - apps/web/src/app/products/page.tsx
 - apps/web/src/app/support/page.tsx
-- apps/web/src/app/creatives/page.tsx
+- apps/web/src/app/suppliers/page.tsx
+- apps/web/src/app/workflow-runs/page.tsx
+- apps/web/src/app/page.tsx
 - apps/web/src/components/
-- packages/shared/src/schemas/supplier.ts
-- packages/shared/src/schemas/candidate.ts
-- packages/shared/src/schemas/product.ts
-- packages/shared/src/schemas/creative.ts
-- apps/api/src/routes/api/creatives.ts
-- apps/api/src/lib/services/creative-service.ts
+- apps/web/package.json
+- packages/shared/src/enums.ts
+- packages/shared/src/schemas/
+- packages/shared/src/contracts/index.ts
 - docs/api-contracts.md
 - docs/architecture.md
 - docs/local-setup.md
@@ -198,3 +171,4 @@ curl http://localhost:3001/health
 curl http://localhost:3001/api/orders
 curl http://localhost:3001/api/workflows/runs
 curl http://localhost:3001/api/tickets
+curl http://localhost:3001/api/suppliers
