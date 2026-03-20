@@ -28,13 +28,26 @@ export const ProductCandidateSchema = z.object({
   updatedAt: z.coerce.date(),
 });
 
-export const CreateProductCandidateSchema = ProductCandidateSchema.omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-}).extend({
+export const CreateProductCandidateSchema = z.object({
+  // Required fields
+  source: z.string().min(1),
+  normalizedName: z.string().min(1),
+  productFamily: z.string().min(1),
+  // Optional / nullable fields — omittable from request body
+  sourceUrl: z.string().url().nullable().optional(),
   discoveredAt: z.coerce.date().optional(),
+  problemStatement: z.string().nullable().optional(),
+  targetAudience: z.string().nullable().optional(),
+  estimatedPriceBand: z.string().nullable().optional(),
+  estimatedMarginBand: z.string().nullable().optional(),
+  shippingRisk: z.enum(Object.values(ShippingRisk) as [string, ...string[]]).nullable().optional(),
+  policyRisk: z.enum(Object.values(PolicyRisk) as [string, ...string[]]).nullable().optional(),
+  saturationScore: z.number().min(0).max(10).nullable().optional(),
+  demandScore: z.number().min(0).max(10).nullable().optional(),
+  visualDemoScore: z.number().min(0).max(10).nullable().optional(),
+  overallScore: z.number().min(0).max(10).nullable().optional(),
   status: z.enum(Object.values(ProductCandidateStatus) as [string, ...string[]]).optional(),
+  notes: z.string().nullable().optional(),
 });
 
 export const UpdateProductCandidateSchema = CreateProductCandidateSchema.partial();

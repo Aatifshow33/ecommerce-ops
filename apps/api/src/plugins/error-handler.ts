@@ -21,6 +21,11 @@ const errorHandlerPlugin: FastifyPluginAsync = async (fastify) => {
       if (error.code === "P2002") {
         return reply.status(409).send(err("Conflict — resource already exists"));
       }
+      if (error.code === "P2003") {
+        return reply.status(422).send(
+          err("Referenced record not found", { field: (error.meta as Record<string,unknown> | undefined)?.["field_name"] ?? null })
+        );
+      }
       fastify.log.warn({ prismaCode: error.code }, "Prisma known error");
       return reply.status(400).send(err("Database request error"));
     }

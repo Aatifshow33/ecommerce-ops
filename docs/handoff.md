@@ -1,13 +1,13 @@
 # Current State
 
 ## Current phase
-Phase 4 complete
+Phase 5 complete
 
 ## Owner
 Codex + Claude Code
 
 ## Last verified commit
-63aa27e
+124c321 (phase 4 hardening); phase 5 pending commit
 
 ## What is complete
 
@@ -54,6 +54,17 @@ Codex + Claude Code
 - Verification script added for Shopify webhook behavior
 - Web build stabilized by forcing production env in `apps/web` build script so recursive/root builds no longer fail when parent shell has a non-production `NODE_ENV`
 
+### Phase 5
+- `POST /api/candidates` and `PATCH /api/candidates/:id` implemented
+- `POST /api/products` and `PATCH /api/products/:id` implemented
+- Write logic extracted into `candidate-service.ts` and `product-service.ts`; route handlers are thin validators only
+- `computeGrossMarginTarget` added to economics service; auto-computed on product create/update from landedCost + targetPrice; explicit body value always wins
+- `ProductUncheckedUpdateInput` used for product updates to allow FK scalar assignment (candidateId, supplierId)
+- P2003 FK constraint violation mapped to 422 in error handler
+- `CreateProductCandidateSchema` and `CreateProductSchema` rewritten as explicit `z.object()` to make nullable optional fields use `.nullable().optional()` (previously nullable-but-required due to `.omit()` inheritance)
+- Dashboard pages for candidates, products, and orders wired to live API data (`force-dynamic` server components with graceful fallback)
+- `apps/web/src/lib/api.ts` added as minimal server-side API client
+
 ## What is intentionally stubbed
 - AI/OpenAI service layer
 - JWT/auth middleware
@@ -70,42 +81,42 @@ Codex + Claude Code
 - Local Prisma workflow currently depends on `.env` being available in `apps/api/.env`
 
 ## Next exact task
-Phase 5 only:
-- add real write-side mutations for core entities
-- keep route handlers thin and move logic into service functions
-- implement:
-  - `POST /api/candidates`
-  - `PATCH /api/candidates/:id`
-  - `POST /api/products`
-  - `PATCH /api/products/:id`
-- refine `PATCH /api/tickets/:id/resolve` only if needed, without redesign
-- refine economics behavior for order/order-item writes
-- wire low-risk dashboard actions to existing read/write endpoints only where directly useful
-- keep the repo runnable
+Phase 6 candidates:
+- JWT/auth middleware (protect write routes)
+- Supplier write mutations (`POST /api/suppliers`, `PATCH /api/suppliers/:id`)
+- Creative write mutations (`POST /api/creatives`, `PATCH /api/creatives/:id`)
+- Shopify product publish flow (when candidate approved → product created → push to Shopify)
+- AI/OpenAI scoring layer for candidate evaluation
+- n8n callback handler wiring
 
 Do not implement yet:
-- AI/OpenAI
-- JWT/auth
-- Klaviyo/Meta/Merchant
-- Shopify product publish
-- n8n callback sprawl
-- broad frontend redesign
+- Klaviyo/Meta/Merchant integrations
+- Advanced queue/background job architecture
 
 ## Files most relevant
 - `apps/api/prisma/schema.prisma`
 - `apps/api/prisma/seed.ts`
-- `apps/api/src/routes/api/webhooks.ts`
+- `apps/api/src/routes/api/candidates.ts`
+- `apps/api/src/routes/api/products.ts`
 - `apps/api/src/routes/api/tickets.ts`
+- `apps/api/src/routes/api/webhooks.ts`
+- `apps/api/src/lib/services/candidate-service.ts`
+- `apps/api/src/lib/services/product-service.ts`
+- `apps/api/src/lib/services/economics.ts`
+- `apps/api/src/lib/services/shopify-ingestion.ts`
 - `apps/api/src/lib/utils/audit.ts`
 - `apps/api/src/lib/utils/idempotency.ts`
 - `apps/api/src/lib/utils/workflow.ts`
 - `apps/api/src/lib/utils/shopify-verify.ts`
-- `apps/api/src/lib/services/economics.ts`
-- `apps/api/src/lib/services/shopify-ingestion.ts`
+- `apps/api/src/plugins/error-handler.ts`
 - `apps/api/src/scripts/verify-shopify-webhooks.ts`
-- `apps/web/package.json`
+- `apps/web/src/lib/api.ts`
+- `apps/web/src/app/candidates/page.tsx`
+- `apps/web/src/app/products/page.tsx`
+- `apps/web/src/app/orders/page.tsx`
 - `packages/shared/src/enums.ts`
-- `packages/shared/src/schemas/`
+- `packages/shared/src/schemas/candidate.ts`
+- `packages/shared/src/schemas/product.ts`
 - `packages/shared/src/contracts/index.ts`
 - `docs/api-contracts.md`
 - `docs/architecture.md`
@@ -130,3 +141,13 @@ curl http://localhost:3001/health
 curl http://localhost:3001/api/orders
 curl http://localhost:3001/api/workflows/runs
 curl http://localhost:3001/api/tickets
+
+# Phase 5 write mutations
+curl -s -X POST http://localhost:3001/api/candidates \
+  -H "Content-Type: application/json" \
+  -d '{"source":"manual","normalizedName":"Test","productFamily":"test"}' | jq .
+
+curl -s -X POST http://localhost:3001/api/products \
+  -H "Content-Type: application/json" \
+  -d '{"sku":"TEST-001","title":"Test Product","landedCost":10,"targetPrice":40}' | jq '{success,grossMarginTarget:.data.grossMarginTarget}'
+```

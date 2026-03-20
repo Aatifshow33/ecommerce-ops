@@ -67,6 +67,24 @@ export function sumLandedCosts(
   );
 }
 
+// ── Product-level economics ───────────────────────────────────────────────────
+
+/**
+ * Compute provisional gross margin target for a product.
+ *
+ *   grossMarginTarget = (targetPrice − landedCost) / targetPrice
+ *
+ * Returns null when either input is missing or targetPrice is zero.
+ * This is a Float (not Decimal) because it represents a ratio, not a money amount.
+ */
+export function computeGrossMarginTarget(
+  landedCost: number | null | undefined,
+  targetPrice: number | null | undefined
+): number | null {
+  if (landedCost == null || targetPrice == null || targetPrice <= 0) return null;
+  return (targetPrice - landedCost) / targetPrice;
+}
+
 // ── Order-level economics ─────────────────────────────────────────────────────
 
 /**

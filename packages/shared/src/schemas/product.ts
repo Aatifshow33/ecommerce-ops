@@ -21,11 +21,22 @@ export const ProductSchema = z.object({
   updatedAt: z.coerce.date(),
 });
 
-export const CreateProductSchema = ProductSchema.omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-}).extend({
+export const CreateProductSchema = z.object({
+  // Required fields
+  sku: z.string().min(1),
+  title: z.string().min(1),
+  // Optional / nullable fields — omittable from request body
+  candidateId: z.string().uuid().nullable().optional(),
+  supplierId: z.string().uuid().nullable().optional(),
+  shopifyProductId: z.string().nullable().optional(),
+  offerName: z.string().nullable().optional(),
+  category: z.string().nullable().optional(),
+  weightGrams: z.number().int().nonnegative().nullable().optional(),
+  landedCost: z.number().nonnegative().nullable().optional(),
+  targetPrice: z.number().nonnegative().nullable().optional(),
+  compareAtPrice: z.number().nonnegative().nullable().optional(),
+  grossMarginTarget: z.number().min(0).max(1).nullable().optional(),
+  returnRisk: z.enum(Object.values(ReturnRisk) as [string, ...string[]]).nullable().optional(),
   status: z.enum(Object.values(ProductStatus) as [string, ...string[]]).optional(),
 });
 

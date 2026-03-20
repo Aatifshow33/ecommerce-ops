@@ -1,8 +1,69 @@
-export default function ProductsPage() {
+import { getProducts } from "../../lib/api";
+
+export const dynamic = "force-dynamic";
+
+export default async function ProductsPage() {
+  const result = await getProducts(20);
+  const products = result?.items ?? [];
+  const total = result?.total ?? 0;
+
   return (
     <div className="p-8">
-      <h1 className="text-xl font-semibold text-white">Products</h1>
-      <p className="mt-2 text-sm text-[#8b8fa8]">No data yet — connect in Phase 2.</p>
+      <div className="mb-6 flex items-baseline gap-3">
+        <h1 className="text-xl font-semibold text-white">Products</h1>
+        {total > 0 && (
+          <span className="text-sm text-[#8b8fa8]">{total} total</span>
+        )}
+      </div>
+
+      {products.length === 0 ? (
+        <p className="text-sm text-[#8b8fa8]">
+          {result === null
+            ? "API unavailable — start the API server."
+            : "No products found."}
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-[#2a2d3e] text-left text-xs text-[#8b8fa8] uppercase tracking-wider">
+                <th className="pb-3 pr-6 font-medium">SKU</th>
+                <th className="pb-3 pr-6 font-medium">Title</th>
+                <th className="pb-3 pr-6 font-medium">Status</th>
+                <th className="pb-3 pr-6 font-medium">Price</th>
+                <th className="pb-3 pr-6 font-medium">Margin</th>
+                <th className="pb-3 font-medium">Supplier</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#2a2d3e]">
+              {products.map((p) => (
+                <tr key={p.id} className="text-[#c9cdd9]">
+                  <td className="py-3 pr-6 font-mono text-xs">{p.sku}</td>
+                  <td className="py-3 pr-6 font-medium text-white">
+                    {p.title}
+                  </td>
+                  <td className="py-3 pr-6">
+                    <span className="inline-block rounded-full bg-[#2a2d3e] px-2 py-0.5 text-xs capitalize">
+                      {p.status}
+                    </span>
+                  </td>
+                  <td className="py-3 pr-6">
+                    {p.targetPrice != null ? `$${p.targetPrice}` : "—"}
+                  </td>
+                  <td className="py-3 pr-6">
+                    {p.grossMarginTarget != null
+                      ? `${(p.grossMarginTarget * 100).toFixed(1)}%`
+                      : "—"}
+                  </td>
+                  <td className="py-3">
+                    {p.supplier?.supplierName ?? "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,16 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Prisma } from "@prisma/client";
-import { PaginationQuerySchema, CandidateFilterSchema } from "@ecommerce-ops/shared";
+import {
+  PaginationQuerySchema,
+  CandidateFilterSchema,
+  CreateProductCandidateSchema,
+  UpdateProductCandidateSchema,
+} from "@ecommerce-ops/shared";
 import { paginated, ok, err } from "../../lib/response.js";
+import {
+  createCandidate,
+  updateCandidate,
+} from "../../lib/services/candidate-service.js";
 
 const candidatesRoute: FastifyPluginAsync = async (fastify) => {
   // GET /api/candidates
@@ -51,15 +60,44 @@ const candidatesRoute: FastifyPluginAsync = async (fastify) => {
     return reply.send(ok(candidate));
   });
 
-  // POST /api/candidates — Phase 4
-  fastify.post("/", async (_request, reply) => {
-    return reply.status(501).send(err("Not implemented — Phase 4"));
+  // POST /api/candidates
+  fastify.post<{ Body: unknown }>("/", async (request, reply) => {
+    const parsed = CreateProductCandidateSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply
+        .status(400)
+        .send(err("Invalid request body", parsed.error.issues));
+    }
+    const candidate = await createCandidate(fastify.db, parsed.data);
+    return reply.status(201).send(ok(candidate));
   });
 
-  // PATCH /api/candidates/:id — Phase 4
-  fastify.patch<{ Params: { id: string } }>("/:id", async (_request, reply) => {
-    return reply.status(501).send(err("Not implemented — Phase 4"));
-  });
+  // PATCH /api/candidates/:id
+  fastify.patch<{ Params: { id: string }; Body: unknown }>(
+    "/:id",
+    async (request, reply) => {
+      const parsed = UpdateProductCandidateSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply
+          .status(400)
+          .send(err("Invalid request body", parsed.error.issues));
+      }
+      if (Object.keys(parsed.data).length === 0) {
+        return reply
+          .status(400)
+          .send(err("Request body must include at least one field to update"));
+      }
+      const candidate = await updateCandidate(
+        fastify.db,
+        request.params.id,
+        parsed.data
+      );
+      if (!candidate) {
+        return reply.status(404).send(err("Candidate not found"));
+      }
+      return reply.send(ok(candidate));
+    }
+  );
 };
 
 export default candidatesRoute;
