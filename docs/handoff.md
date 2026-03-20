@@ -4,10 +4,10 @@
 Phase 6 complete
 
 ## Owner
-Codex + Claude Code
+Claude Code + Codex
 
 ## Last verified commit
-6ecad00 feat: add core write mutations and refine service layer (phase 5); phase 6 pending commit
+65f347b
 
 ## What is complete
 
@@ -52,29 +52,23 @@ Codex + Claude Code
 - Duplicate valid webhook replay is safely skipped
 - Idempotency/workflow creation only occurs after HMAC and payload validation
 - Verification script added for Shopify webhook behavior
-- Web build stabilized by forcing production env in `apps/web` build script so recursive/root builds no longer fail when parent shell has a non-production `NODE_ENV`
-
-### Phase 6
-- Dashboard mutation wiring: candidates, products, and support pages now have live create/update flows
-- `apps/web/src/lib/actions.ts` added — `"use server"` module with `createCandidateAction`, `updateCandidateAction`, `createProductAction`, `updateProductAction`, `resolveTicketAction`; all call the Fastify API and call `revalidatePath` on success
-- `CreateCandidateForm` / `CreateProductForm` — `"use client"` inline forms; collapsed by default, expand on button click, show validation error inline, close and refresh on success
-- `CandidateStatusSelect` / `ProductStatusSelect` — `"use client"` inline selects with optimistic update and automatic revert on error
-- `ResolveTicketForm` — `"use client"` inline form per unresolved ticket; handles 409 already-resolved gracefully
-- Support page rewritten: real ticket list from API with open/total count in header; unresolved tickets show inline resolve form
-- `getTickets()` and `TicketSummary` added to `apps/web/src/lib/api.ts`
-- All pages remain `force-dynamic` server components; client components are small islands embedded in the server component render tree
-- `router.refresh()` called after successful mutations to trigger server component re-render with fresh API data
+- Web build stabilized by forcing production env in apps/web build script so recursive/root builds no longer fail when parent shell has a non-production NODE_ENV
 
 ### Phase 5
-- `POST /api/candidates` and `PATCH /api/candidates/:id` implemented
-- `POST /api/products` and `PATCH /api/products/:id` implemented
-- Write logic extracted into `candidate-service.ts` and `product-service.ts`; route handlers are thin validators only
-- `computeGrossMarginTarget` added to economics service; auto-computed on product create/update from landedCost + targetPrice; explicit body value always wins
-- `ProductUncheckedUpdateInput` used for product updates to allow FK scalar assignment (candidateId, supplierId)
-- P2003 FK constraint violation mapped to 422 in error handler
-- `CreateProductCandidateSchema` and `CreateProductSchema` rewritten as explicit `z.object()` to make nullable optional fields use `.nullable().optional()` (previously nullable-but-required due to `.omit()` inheritance)
-- Dashboard pages for candidates, products, and orders wired to live API data (`force-dynamic` server components with graceful fallback)
-- `apps/web/src/lib/api.ts` added as minimal server-side API client
+- Real write-side mutations added for candidates and products
+- Candidate create/update service layer added with audit logs
+- Product create/update service layer added with economics recomputation
+- Schema definitions for product creation patched to correctly support nullable optional fields
+- Prisma FK constraint failures mapped to structured 422 responses
+- Candidates, products, and orders pages wired to live API reads
+
+### Phase 6
+- Dashboard mutation wiring added for candidates, products, and support flows
+- Server actions added for candidate/product create/update and ticket resolve
+- Client form/action islands added for candidate creation, product creation, candidate status updates, product status updates, and ticket resolution
+- Candidate and product operator flows verified end to end
+- Product economics recomputation verified on patch
+- Build remains green with dynamic pages where required
 
 ## What is intentionally stubbed
 - AI/OpenAI service layer
@@ -83,63 +77,62 @@ Codex + Claude Code
 - Shopify product publish flow
 - n8n callback handler / broader workflow pack wiring
 - full external sync layer
-- richer dashboard mutation wiring
 - advanced queue/background job architecture
+- richer supplier write flows if not yet implemented
+- broader operator workflows for orders/suppliers/workflow management
 
 ## What is broken
 - Nothing currently verified as broken
-- Fastify request logger still uses deprecated `reply.getResponseTime()` and should later move to `reply.elapsedTime`
-- Local Prisma workflow currently depends on `.env` being available in `apps/api/.env`
+- Fastify request logger still uses deprecated reply.getResponseTime() and should later move to reply.elapsedTime
+- Local Prisma workflow currently depends on .env being available in apps/api/.env
 
 ## Next exact task
-Phase 7 candidates:
-- JWT/auth middleware (protect write routes)
-- Supplier write mutations (`POST /api/suppliers`, `PATCH /api/suppliers/:id`)
-- Creative write mutations (`POST /api/creatives`, `PATCH /api/creatives/:id`)
-- Shopify product publish flow (when candidate approved → product created → push to Shopify)
-- AI/OpenAI scoring layer for candidate evaluation
-- n8n callback handler wiring
+Phase 7 only:
+- add supplier write flows if still missing:
+  - POST /api/suppliers
+  - PATCH /api/suppliers/:id
+- refine operator workflows for orders, tickets, and products where directly useful
+- improve workflow and audit visibility in the dashboard
+- harden loading, error, and mutation-success states for operator pages
+- keep the repo runnable
 
 Do not implement yet:
-- Klaviyo/Meta/Merchant integrations
-- Advanced queue/background job architecture
-
-## Files most relevant — Phase 6 additions
-- `apps/web/src/lib/actions.ts`
-- `apps/web/src/components/candidates/CreateCandidateForm.tsx`
-- `apps/web/src/components/candidates/CandidateStatusSelect.tsx`
-- `apps/web/src/components/products/CreateProductForm.tsx`
-- `apps/web/src/components/products/ProductStatusSelect.tsx`
-- `apps/web/src/components/tickets/ResolveTicketForm.tsx`
+- AI/OpenAI
+- JWT/auth
+- Klaviyo/Meta/Merchant
+- Shopify product publish
+- n8n callback sprawl
+- broad frontend redesign
+- large background job systems
 
 ## Files most relevant
-- `apps/api/prisma/schema.prisma`
-- `apps/api/prisma/seed.ts`
-- `apps/api/src/routes/api/candidates.ts`
-- `apps/api/src/routes/api/products.ts`
-- `apps/api/src/routes/api/tickets.ts`
-- `apps/api/src/routes/api/webhooks.ts`
-- `apps/api/src/lib/services/candidate-service.ts`
-- `apps/api/src/lib/services/product-service.ts`
-- `apps/api/src/lib/services/economics.ts`
-- `apps/api/src/lib/services/shopify-ingestion.ts`
-- `apps/api/src/lib/utils/audit.ts`
-- `apps/api/src/lib/utils/idempotency.ts`
-- `apps/api/src/lib/utils/workflow.ts`
-- `apps/api/src/lib/utils/shopify-verify.ts`
-- `apps/api/src/plugins/error-handler.ts`
-- `apps/api/src/scripts/verify-shopify-webhooks.ts`
-- `apps/web/src/lib/api.ts`
-- `apps/web/src/app/candidates/page.tsx`
-- `apps/web/src/app/products/page.tsx`
-- `apps/web/src/app/orders/page.tsx`
-- `packages/shared/src/enums.ts`
-- `packages/shared/src/schemas/candidate.ts`
-- `packages/shared/src/schemas/product.ts`
-- `packages/shared/src/contracts/index.ts`
-- `docs/api-contracts.md`
-- `docs/architecture.md`
-- `docs/local-setup.md`
+- apps/api/prisma/schema.prisma
+- apps/api/prisma/seed.ts
+- apps/api/src/routes/api/webhooks.ts
+- apps/api/src/routes/api/tickets.ts
+- apps/api/src/routes/api/candidates.ts
+- apps/api/src/routes/api/products.ts
+- apps/api/src/lib/utils/audit.ts
+- apps/api/src/lib/utils/idempotency.ts
+- apps/api/src/lib/utils/workflow.ts
+- apps/api/src/lib/utils/shopify-verify.ts
+- apps/api/src/lib/services/economics.ts
+- apps/api/src/lib/services/shopify-ingestion.ts
+- apps/api/src/lib/services/candidate-service.ts
+- apps/api/src/lib/services/product-service.ts
+- apps/api/src/scripts/verify-shopify-webhooks.ts
+- apps/web/src/lib/actions.ts
+- apps/web/src/app/candidates/page.tsx
+- apps/web/src/app/products/page.tsx
+- apps/web/src/app/support/page.tsx
+- apps/web/src/components/
+- apps/web/package.json
+- packages/shared/src/enums.ts
+- packages/shared/src/schemas/
+- packages/shared/src/contracts/index.ts
+- docs/api-contracts.md
+- docs/architecture.md
+- docs/local-setup.md
 
 ## Verification commands
 
@@ -160,13 +153,3 @@ curl http://localhost:3001/health
 curl http://localhost:3001/api/orders
 curl http://localhost:3001/api/workflows/runs
 curl http://localhost:3001/api/tickets
-
-# Phase 5 write mutations
-curl -s -X POST http://localhost:3001/api/candidates \
-  -H "Content-Type: application/json" \
-  -d '{"source":"manual","normalizedName":"Test","productFamily":"test"}' | jq .
-
-curl -s -X POST http://localhost:3001/api/products \
-  -H "Content-Type: application/json" \
-  -d '{"sku":"TEST-001","title":"Test Product","landedCost":10,"targetPrice":40}' | jq '{success,grossMarginTarget:.data.grossMarginTarget}'
-```
