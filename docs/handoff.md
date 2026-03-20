@@ -1,13 +1,13 @@
 # Current State
 
 ## Current phase
-Phase 3 complete
+Phase 4 complete
 
 ## Owner
 Claude Code
 
 ## Last verified commit
-ca69009
+Phase 4 commit pending
 
 ## What is complete
 
@@ -26,49 +26,54 @@ ca69009
 - docs/api-contracts.md: full contract spec for all route families
 
 ### Phase 3
-- **App bootstrap refactor**: split into `index.ts` (thin entry) → `server.ts` (listen + graceful shutdown) → `app.ts` (plugin registration + route registration)
-- **Infra plugins** (all `fp()`-wrapped, globally scoped):
-  - `plugins/env.ts` — `@fastify/env` config loader, decorates `fastify.config`
-  - `plugins/prisma.ts` — `PrismaClient` lifecycle, decorates `fastify.db`
-  - `plugins/cors.ts` — `@fastify/cors` wrapper
-  - `plugins/error-handler.ts` — centralized ZodError / Prisma / HTTP / 500 handler
-  - `plugins/request-logger.ts` — `onRequest` + `onResponse` structured log hooks
-- **Response helpers** (`lib/response.ts`): `ok()`, `err()`, `paginated()`
-- **Infra utilities**:
-  - `lib/utils/audit.ts` — `writeAudit()` helper (writes `AuditLog` row)
-  - `lib/utils/idempotency.ts` — `checkIdempotency()`, `markProcessed()`, `markFailed()`
-  - `lib/utils/workflow.ts` — `createRun()`, `completeRun()`, `failRun()`
-- **Route skeletons** (all DB-backed GETs, 501 stubs for mutating endpoints):
-  - `GET /api/candidates` — paginated + filtered (status, productFamily, minScore)
-  - `GET /api/candidates/:id` — with products relation
-  - `GET /api/suppliers` — paginated + filtered (productFamily, country, verificationStatus)
-  - `GET /api/suppliers/:id` — with products relation
-  - `GET /api/products` — paginated + filtered (status, category, supplierId), includes supplier/candidate/variants
-  - `GET /api/products/:id` — full include (supplier, candidate, variants, creativeAssets)
-  - `GET /api/creatives` — paginated + filtered (productId, status, format)
-  - `GET /api/creatives/:id`
-  - `GET /api/customers` — paginated + filtered (email, sourceChannel, emailConsent)
-  - `GET /api/customers/:id` — with orders + tickets
-  - `GET /api/orders` — paginated + filtered (customerId, fulfillmentStatus, financialStatus, riskStatus, from/to)
-  - `GET /api/orders/:id` — full include (customer, items→product/variant, tickets)
-  - `GET /api/tickets` — paginated + filtered (customerId, issueType, resolvedOnly)
-  - `GET /api/tickets/:id`
-  - `GET /api/workflows/runs` — paginated + filtered (workflowName, status, from/to)
-  - `GET /api/workflows/runs/:id`
-  - `POST /api/webhooks/shopify` — records `Event` row, returns 202
-- **Route registration barrel** (`routes/index.ts`)
+- App bootstrap refactor: index.ts → server.ts → app.ts
+- Infra plugins: env, prisma, cors, error-handler, request-logger
+- Response helpers: ok(), err(), paginated()
+- Infra utilities: audit.ts, idempotency.ts, workflow.ts
+- All domain route GET endpoints DB-backed and verified
+- Route registration barrel (routes/index.ts)
 
-## What is intentionally stubbed (Phase 4+)
+### Phase 4
+- **Shopify HMAC verification** (`lib/utils/shopify-verify.ts`): `verifyShopifyHmac()` using `crypto.createHmac` + `timingSafeEqual`, padding-safe length check
+- **Economics service** (`lib/services/economics.ts`):
+  - `safeDecimal()` — parse any scalar to `Prisma.Decimal`, returns 0 on failure
+  - `computeLineMargin()` — `(salePrice - unitCost) x quantity`
+  - `sumLandedCosts()` — aggregate landed cost across order items
+  - `computeOrderMargin()` — `netMargin = (subtotal - discounts) - landedCostTotal - fulfillmentCostTotal`
+  - `DEFAULT_FULFILLMENT_COST = $3.00` placeholder when no actual cost available
+- **Shopify ingestion service** (`lib/services/shopify-ingestion.ts`):
+  - `upsertCustomerFromWebhook()` — create or patch Customer by shopifyCustomerId, write audit log
+  - `ingestOrderFromWebhook()` — create or update Order by shopifyOrderId, ingest line items, compute provisional economics, update customer LTV/totalOrders/firstOrderAt
+  - `ingestLineItems()` — resolve internal product/variant by shopifyVariantId, compute lineMargin, create OrderItems
+  - Status mapping: Shopify financial_status/fulfillment_status to internal Prisma enums
+- **Webhook route rewrite** (`routes/api/webhooks.ts`):
+  - Scoped `addContentTypeParser('application/json', { parseAs: 'buffer' })` — captures raw body for HMAC without breaking other routes
+  - Header validation (Zod): `x-shopify-topic` required
+  - HMAC verification when `SHOPIFY_WEBHOOK_SECRET` is set; skips with warning in dev
+  - Idempotency: keyed on `X-Shopify-Webhook-Id` (preferred) or `topic:base64(rawBody[0..64])`
+  - Event lifecycle: processing -> processed / skipped / failed
+  - WorkflowRun created per webhook; completed or failed
+  - Handled topics: `orders/create`, `orders/paid`, `orders/updated`, `customers/create`, `customers/update`
+  - Unknown topics stored with status `skipped`, no processing error
+  - Retry support: failed events reset to `processing` on re-receipt
+- **Ticket resolve** (`PATCH /api/tickets/:id/resolve`):
+  - Zod body validation: `finalResolution` (required, 1-2000 chars), `refundAmount` (optional, >= 0)
+  - 404 if ticket not found, 409 if already resolved
+  - Creates WorkflowRun (`ticket-resolve`, trigger: `manual`)
+  - Updates `resolvedAt`, `finalResolution`, `refundAmount` (only when provided)
+  - Writes audit log with before/after state
+  - Returns updated ticket with customer + order includes
+- **env.ts**: added `SHOPIFY_WEBHOOK_SECRET` (optional string, not required)
+
+## What is intentionally stubbed (Phase 5+)
 - `POST/PATCH` on candidates, suppliers, products, creatives — returns 501
-- `PATCH /api/tickets/:id/resolve` — returns 501
 - `POST /api/webhooks/n8n` — returns 501
-- Shopify webhook signature verification
-- Order ingestion pipeline
-- Economics/margin engine
+- Shopify product publish / inventory sync
+- Ad-spend allocation in order economics
+- JWT/auth middleware
 - AI service layer / LLM calls
-- External sync wrappers
+- External sync wrappers (Klaviyo, Meta, Merchant Center)
 - n8n workflow definitions
-- Auth / JWT validation middleware
 - Web dashboard data fetching
 
 ## What is broken
@@ -77,48 +82,46 @@ ca69009
 - `reply.getResponseTime()` deprecation warning in Fastify 4 request logger — cosmetic, no impact
 
 ## Next exact task
-Phase 4 only:
-- strengthen webhook ingestion backbone
-- implement Shopify webhook signature verification
-- process Shopify order/customer webhook payloads into internal records
-- create workflow run records around webhook processing
-- add initial economics/margin service utilities
-- implement `PATCH /api/tickets/:id/resolve` if it stays tightly scoped
-- keep the repo runnable
-
-Do not implement yet:
-- JWT/auth middleware
-- n8n callback handler
-- AI service layer
-- external sync wrappers
-- dashboard data wiring
+Phase 5:
+- JWT auth middleware (protect all /api/* routes)
+- n8n callback handler (POST /api/webhooks/n8n)
+- External sync wrappers (Klaviyo, Meta, Merchant Center)
+- Ad-spend allocation in order economics
+- Web dashboard data fetching
+- Shopify product publish / inventory sync
 
 ## Files most relevant
 
 ### App structure
 - `apps/api/src/index.ts` — entry point
 - `apps/api/src/server.ts` — listen + graceful shutdown
-- `apps/api/src/app.ts` — buildApp() factory, plugin + route registration
+- `apps/api/src/app.ts` — buildApp() factory
 
 ### Infra plugins
-- `apps/api/src/plugins/env.ts` — config, `fastify.config`
+- `apps/api/src/plugins/env.ts` — config (includes SHOPIFY_WEBHOOK_SECRET)
 - `apps/api/src/plugins/prisma.ts` — DB, `fastify.db`
-- `apps/api/src/plugins/error-handler.ts` — centralized error handler
+- `apps/api/src/plugins/error-handler.ts`
 - `apps/api/src/plugins/cors.ts`
 - `apps/api/src/plugins/request-logger.ts`
 
-### Lib
-- `apps/api/src/lib/response.ts` — `ok()`, `err()`, `paginated()`
-- `apps/api/src/lib/utils/audit.ts`
-- `apps/api/src/lib/utils/idempotency.ts`
-- `apps/api/src/lib/utils/workflow.ts`
+### Lib utilities
+- `apps/api/src/lib/response.ts` — ok(), err(), paginated()
+- `apps/api/src/lib/utils/audit.ts` — writeAudit()
+- `apps/api/src/lib/utils/idempotency.ts` — checkIdempotency(), markProcessed(), markFailed()
+- `apps/api/src/lib/utils/workflow.ts` — createRun(), completeRun(), failRun()
+- `apps/api/src/lib/utils/shopify-verify.ts` — verifyShopifyHmac()
+
+### Lib services (Phase 4+)
+- `apps/api/src/lib/services/economics.ts` — margin computation utilities
+- `apps/api/src/lib/services/shopify-ingestion.ts` — customer + order upsert
 
 ### Routes
 - `apps/api/src/routes/index.ts` — registration barrel
-- `apps/api/src/routes/api/*.ts` — one file per resource
+- `apps/api/src/routes/api/webhooks.ts` — Shopify ingestion pipeline
+- `apps/api/src/routes/api/tickets.ts` — includes PATCH /:id/resolve
 
 ### Schema and data
-- `apps/api/prisma/schema.prisma` — full domain schema
+- `apps/api/prisma/schema.prisma`
 - `apps/api/prisma/migrations/20260319194346_init/migration.sql`
 - `apps/api/prisma/seed.ts`
 
@@ -131,6 +134,13 @@ Do not implement yet:
 - `docs/api-contracts.md`
 - `docs/architecture.md`
 - `docs/local-setup.md`
+
+## Environment variables
+```
+DATABASE_URL=postgresql://postgres:password@localhost:5432/ecommerce_ops
+JWT_SECRET=<any-string>
+SHOPIFY_WEBHOOK_SECRET=<optional — set to enable HMAC verification>
+```
 
 ## Verification commands
 
@@ -164,10 +174,24 @@ pnpm -r build
 # Start API (port 3001)
 pnpm dev:api
 
-# Verify all 5 required endpoints
+# Verify health + domain reads
 curl http://localhost:3001/health
-curl http://localhost:3001/api/candidates
-curl http://localhost:3001/api/products
 curl http://localhost:3001/api/orders
 curl http://localhost:3001/api/workflows/runs
+
+# Webhook ingestion (dev mode — no HMAC check)
+curl -X POST http://localhost:3001/api/webhooks/shopify \
+  -H "Content-Type: application/json" \
+  -H "X-Shopify-Topic: orders/create" \
+  -H "X-Shopify-Webhook-Id: test-001" \
+  -d '{"id":1234,"order_number":1001,"email":"buyer@example.com",
+       "customer":{"id":5678,"email":"buyer@example.com"},
+       "line_items":[],"subtotal_price":"49.99","total_price":"54.99",
+       "financial_status":"paid","created_at":"2026-01-01T00:00:00Z"}'
+
+# Ticket resolve
+TICKET_ID=<unresolved-ticket-id>
+curl -X PATCH "http://localhost:3001/api/tickets/${TICKET_ID}/resolve" \
+  -H "Content-Type: application/json" \
+  -d '{"finalResolution":"Resolved by support agent"}'
 ```

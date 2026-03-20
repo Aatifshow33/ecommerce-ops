@@ -35,6 +35,9 @@ const schema = {
     JWT_SECRET: {
       type: "string",
     },
+    SHOPIFY_WEBHOOK_SECRET: {
+      type: "string",
+    },
   },
 };
 
@@ -47,6 +50,7 @@ declare module "fastify" {
       LOG_LEVEL: string;
       DATABASE_URL: string;
       JWT_SECRET: string;
+      SHOPIFY_WEBHOOK_SECRET: string | undefined;
     };
   }
 }

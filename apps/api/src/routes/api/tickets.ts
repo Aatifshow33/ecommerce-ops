@@ -1,7 +1,15 @@
 import type { FastifyPluginAsync } from "fastify";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { PaginationQuerySchema, TicketFilterSchema } from "@ecommerce-ops/shared";
 import { paginated, ok, err } from "../../lib/response.js";
+import { writeAudit } from "../../lib/utils/audit.js";
+import { createRun, completeRun, failRun } from "../../lib/utils/workflow.js";
+
+const ResolveTicketBodySchema = z.object({
+  finalResolution: z.string().min(1).max(2000),
+  refundAmount: z.coerce.number().min(0).optional(),
+});
 
 const ticketsRoute: FastifyPluginAsync = async (fastify) => {
   // GET /api/tickets
@@ -59,10 +67,81 @@ const ticketsRoute: FastifyPluginAsync = async (fastify) => {
     return reply.send(ok(ticket));
   });
 
-  // PATCH /api/tickets/:id/resolve — Phase 4
-  fastify.patch<{ Params: { id: string } }>("/:id/resolve", async (_request, reply) => {
-    return reply.status(501).send(err("Not implemented — Phase 4"));
-  });
+  // PATCH /api/tickets/:id/resolve
+  fastify.patch<{ Params: { id: string }; Body: unknown }>(
+    "/:id/resolve",
+    async (request, reply) => {
+      // Validate request body
+      const bodyParsed = ResolveTicketBodySchema.safeParse(request.body);
+      if (!bodyParsed.success) {
+        return reply
+          .status(400)
+          .send(err("Invalid request body", bodyParsed.error.issues));
+      }
+      const { finalResolution, refundAmount } = bodyParsed.data;
+
+      // Fetch ticket
+      const ticket = await fastify.db.ticket.findUnique({
+        where: { id: request.params.id },
+      });
+      if (!ticket) {
+        return reply.status(404).send(err("Ticket not found"));
+      }
+      if (ticket.resolvedAt !== null) {
+        return reply.status(409).send(err("Ticket is already resolved"));
+      }
+
+      // Create workflow run before mutation
+      const run = await createRun(
+        fastify.db,
+        "ticket-resolve",
+        "manual",
+        request.params.id
+      );
+
+      try {
+        const resolved = await fastify.db.ticket.update({
+          where: { id: request.params.id },
+          data: {
+            resolvedAt: new Date(),
+            finalResolution,
+            ...(refundAmount !== undefined && {
+              refundAmount: new Prisma.Decimal(refundAmount),
+            }),
+          },
+          include: {
+            customer: { select: { id: true, email: true } },
+            order: { select: { id: true, orderNumber: true } },
+          },
+        });
+
+        await writeAudit({
+          db: fastify.db,
+          entityType: "ticket",
+          entityId: resolved.id,
+          action: "update",
+          actorType: "system",
+          actorRef: "ticket-resolve",
+          before: {
+            resolvedAt: null,
+            finalResolution: ticket.finalResolution,
+            refundAmount: ticket.refundAmount?.toString() ?? null,
+          },
+          after: {
+            resolvedAt: resolved.resolvedAt?.toISOString() ?? null,
+            finalResolution,
+            refundAmount: refundAmount ?? null,
+          },
+        });
+
+        await completeRun(fastify.db, run.id);
+        return reply.send(ok(resolved));
+      } catch (e) {
+        await failRun(fastify.db, run.id, String(e));
+        throw e;
+      }
+    }
+  );
 };
 
 export default ticketsRoute;
