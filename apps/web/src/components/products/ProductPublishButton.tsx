@@ -71,8 +71,8 @@ export function ProductPublishButton({
         <span className="rounded bg-green-900/40 px-1.5 py-0.5 font-mono text-[10px] text-green-400">
           {shopifyProductId}
         </span>
-        <span className="text-[9px] text-[#555a75]" title={`Last synced: ${formatSyncDate(updatedAt)}`}>
-          {formatSyncDate(updatedAt)}
+        <span className="text-[9px] text-[#555a75]" title={`Last updated: ${formatSyncDate(updatedAt)}`}>
+          updated {formatSyncDate(updatedAt)}
         </span>
         <button
           onClick={handlePublish}
