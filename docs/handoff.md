@@ -1,7 +1,7 @@
 # Current State
 
 ## Current phase
-Phase 12 complete
+Phase 13 complete
 
 ## Owner
 Claude Code + Codex
@@ -136,6 +136,14 @@ Claude Code + Codex
 - Product `shopifyProductId` confirmed null after every failure path
 - Build green: 9 dynamic routes
 
+### Phase 13
+- `publish-service.ts`: on successful publish, `shopifyVariantId` now persisted to matching `ProductVariant` record (matched by `productId + sku`) via `updateMany` — non-fatal no-op if no variant matches
+- `publishProductAction` in `actions.ts` upgraded: returns `{ success: true; shopifyProductId: string; created: boolean }` on success (extracts from API `data` envelope) instead of bare `{ success: true }`; new `PublishResult` type exported
+- `ProductPublishButton`: success flash added — shows "Published!" (new create) or "Synced!" (update) in green for 3s after successful publish, then clears; visible during revalidation round-trip
+- All failure paths re-verified: 404 (missing product), 422 (no price), 502 (fake token) — `shopifyProductId` confirmed null after every failure
+- Real Shopify success path not exercised — no live credentials set in root `.env`; uncomment `SHOPIFY_STORE_DOMAIN` + `SHOPIFY_ACCESS_TOKEN` to enable
+- Build green: 9 dynamic routes
+
 ## What is intentionally stubbed
 - AI/OpenAI service layer
 - JWT/auth middleware
@@ -150,14 +158,14 @@ Claude Code + Codex
 - Fastify request logger still uses deprecated reply.getResponseTime() and should later move to reply.elapsedTime
 - Margin Alerts card still intentionally unresolved / placeholder
 - Test/junk order 7777777 with zero totals remains in dataset and should be cleaned up in a later hygiene pass
-- Real Shopify publish success path not yet verified end-to-end (requires valid SHOPIFY_STORE_DOMAIN + SHOPIFY_ACCESS_TOKEN in root .env)
+- Real Shopify publish success path not exercised — needs live `SHOPIFY_STORE_DOMAIN` + `SHOPIFY_ACCESS_TOKEN` in root `.env`
 
 ## Next exact task
-Phase 13 candidates:
-- Verify real Shopify publish success path with live credentials
-- Product variant sync on publish (persist shopifyVariantId to ProductVariant records)
+Phase 14 candidates:
+- Verify real Shopify publish success path with live credentials (uncomment vars in root `.env`)
 - Richer audit log UI view (timeline or drill-down per entity)
 - Dashboard Margin Alerts stat card wired to real low-margin product count
+- Hygiene: remove test/junk order 7777777 from seed data
 
 Do not implement yet:
 - AI/OpenAI

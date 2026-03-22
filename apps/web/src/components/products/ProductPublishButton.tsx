@@ -18,6 +18,7 @@ export function ProductPublishButton({
 }: Props) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [successLabel, setSuccessLabel] = useState<string | null>(null);
 
   // ── Blocked: non-active product ───────────────────────────────────────────
   if (productStatus !== "active") {
@@ -39,11 +40,15 @@ export function ProductPublishButton({
 
   function handlePublish() {
     setError(null);
+    setSuccessLabel(null);
     startTransition(async () => {
       const result = await publishProductAction(productId);
       if ("error" in result) {
         setError(result.error);
         setTimeout(() => setError(null), 4000);
+      } else {
+        setSuccessLabel(result.created ? "Published!" : "Synced!");
+        setTimeout(() => setSuccessLabel(null), 3000);
       }
     });
   }
@@ -62,6 +67,9 @@ export function ProductPublishButton({
         >
           {isPending ? "Syncing…" : "Sync to Shopify"}
         </button>
+        {successLabel && (
+          <span className="text-[10px] text-green-400">{successLabel}</span>
+        )}
         {error && (
           <span className="text-[10px] text-red-400">{error}</span>
         )}
@@ -79,6 +87,9 @@ export function ProductPublishButton({
       >
         {isPending ? "Publishing…" : "Publish to Shopify"}
       </button>
+      {successLabel && (
+        <span className="text-[10px] text-green-400">{successLabel}</span>
+      )}
       {error && (
         <span className="text-[10px] text-red-400">{error}</span>
       )}

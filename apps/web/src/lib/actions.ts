@@ -138,18 +138,30 @@ export async function updateProductAction(
   return result;
 }
 
-export async function publishProductAction(id: string): Promise<ActionResult> {
+export type PublishResult =
+  | { success: true; shopifyProductId: string; created: boolean }
+  | { error: string };
+
+export async function publishProductAction(id: string): Promise<PublishResult> {
   try {
     const res = await fetch(`${API_URL}/api/products/${id}/publish`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
     });
-    const json = (await res.json()) as { success: boolean; error?: string; details?: unknown };
+    const json = (await res.json()) as {
+      success: boolean;
+      error?: string;
+      data?: { shopifyProductId?: string; created?: boolean };
+    };
     if (!json.success) {
       return { error: json.error ?? "Publish failed" };
     }
     revalidatePath("/products");
-    return { success: true };
+    return {
+      success: true,
+      shopifyProductId: json.data?.shopifyProductId ?? "",
+      created: json.data?.created ?? false,
+    };
   } catch {
     return { error: "API unavailable — is the server running?" };
   }

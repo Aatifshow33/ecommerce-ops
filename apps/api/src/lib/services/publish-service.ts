@@ -140,6 +140,15 @@ export async function publishProduct(
       data: { shopifyProductId: result.shopifyProductId },
     });
 
+    // Persist shopifyVariantId to the matching ProductVariant (by productId + sku).
+    // updateMany is a no-op if no variant with this SKU exists — intentionally non-fatal.
+    if (result.shopifyVariantId) {
+      await db.productVariant.updateMany({
+        where: { productId: product.id, sku: product.sku },
+        data: { shopifyVariantId: result.shopifyVariantId },
+      });
+    }
+
     await writeAudit({
       db,
       entityType: "product",
