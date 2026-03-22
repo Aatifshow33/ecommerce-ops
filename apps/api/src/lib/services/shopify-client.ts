@@ -1,0 +1,189 @@
+/**
+ * Shopify Admin REST client — Phase 10.
+ *
+ * Thin wrapper around the Shopify Admin REST API.
+ * Uses native fetch — no external SDK dependency.
+ *
+ * API version is pinned at 2024-01 for stability.
+ * All errors surface as typed ShopifyApiError or ShopifyCredentialsMissingError
+ * so callers can classify them without inspecting raw HTTP status codes.
+ */
+
+const SHOPIFY_API_VERSION = "2024-01";
+
+// ── Credential config ─────────────────────────────────────────────────────────
+
+export interface ShopifyClientConfig {
+  storeDomain: string; // e.g. "my-store.myshopify.com" or "my-store"
+  accessToken: string;
+}
+
+/** Resolve to a canonical "store.myshopify.com" domain */
+function normalizeDomain(domain: string): string {
+  if (domain.endsWith(".myshopify.com")) return domain;
+  return `${domain}.myshopify.com`;
+}
+
+function baseUrl(config: ShopifyClientConfig): string {
+  return `https://${normalizeDomain(config.storeDomain)}/admin/api/${SHOPIFY_API_VERSION}`;
+}
+
+// ── Error types ───────────────────────────────────────────────────────────────
+
+/** Thrown when Shopify credentials are not configured in the environment. */
+export class ShopifyCredentialsMissingError extends Error {
+  constructor() {
+    super(
+      "Shopify credentials are not configured. " +
+        "Set SHOPIFY_STORE_DOMAIN and SHOPIFY_ACCESS_TOKEN in the environment."
+    );
+    this.name = "ShopifyCredentialsMissingError";
+  }
+}
+
+/** Thrown when the Shopify API returns a non-2xx response. */
+export class ShopifyApiError extends Error {
+  readonly status: number;
+  readonly shopifyErrors: unknown;
+
+  constructor(status: number, shopifyErrors: unknown, url: string) {
+    super(`Shopify API error ${status} at ${url}`);
+    this.name = "ShopifyApiError";
+    this.status = status;
+    this.shopifyErrors = shopifyErrors;
+  }
+}
+
+// ── Payload / result shapes ───────────────────────────────────────────────────
+
+/** Minimal product data sent to Shopify. */
+export interface ShopifyProductPayload {
+  title: string;
+  sku: string;
+  price: string; // string as required by Shopify API
+  body_html?: string | null;
+  vendor?: string | null;
+  product_type?: string | null;
+}
+
+/** What we extract and persist from a Shopify product response. */
+export interface ShopifyPublishResult {
+  /** Shopify product GID / numeric id as string */
+  shopifyProductId: string;
+  /** First variant id, if present */
+  shopifyVariantId: string | null;
+}
+
+// ── Internal helpers ──────────────────────────────────────────────────────────
+
+async function shopifyFetch(
+  config: ShopifyClientConfig,
+  method: "POST" | "PUT",
+  path: string,
+  body: unknown
+): Promise<ShopifyPublishResult> {
+  const url = `${baseUrl(config)}${path}`;
+
+  const res = await fetch(url, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Shopify-Access-Token": config.accessToken,
+    },
+    body: JSON.stringify(body),
+  });
+
+  const json = (await res.json()) as {
+    product?: {
+      id?: number | string;
+      variants?: Array<{ id?: number | string }>;
+    };
+    errors?: unknown;
+  };
+
+  if (!res.ok) {
+    throw new ShopifyApiError(res.status, json.errors ?? json, url);
+  }
+
+  const product = json.product;
+  if (!product?.id) {
+    throw new ShopifyApiError(res.status, "Missing product.id in response", url);
+  }
+
+  const shopifyProductId = String(product.id);
+  const firstVariant = product.variants?.[0];
+  const shopifyVariantId = firstVariant?.id ? String(firstVariant.id) : null;
+
+  return { shopifyProductId, shopifyVariantId };
+}
+
+// ── Public API ────────────────────────────────────────────────────────────────
+
+/**
+ * Create a new product on Shopify.
+ * Returns the Shopify product and first variant IDs on success.
+ * Throws ShopifyApiError on non-2xx response.
+ */
+export async function createShopifyProduct(
+  config: ShopifyClientConfig,
+  payload: ShopifyProductPayload
+): Promise<ShopifyPublishResult> {
+  return shopifyFetch(config, "POST", "/products.json", {
+    product: {
+      title: payload.title,
+      body_html: payload.body_html ?? "",
+      vendor: payload.vendor ?? "",
+      product_type: payload.product_type ?? "",
+      status: "active",
+      variants: [
+        {
+          sku: payload.sku,
+          price: payload.price,
+          inventory_management: "shopify",
+        },
+      ],
+    },
+  });
+}
+
+/**
+ * Update an existing Shopify product by its numeric Shopify product ID.
+ * Returns updated Shopify product and first variant IDs.
+ * Throws ShopifyApiError on non-2xx response.
+ */
+export async function updateShopifyProduct(
+  config: ShopifyClientConfig,
+  shopifyProductId: string,
+  payload: ShopifyProductPayload
+): Promise<ShopifyPublishResult> {
+  return shopifyFetch(config, "PUT", `/products/${shopifyProductId}.json`, {
+    product: {
+      id: shopifyProductId,
+      title: payload.title,
+      body_html: payload.body_html ?? "",
+      vendor: payload.vendor ?? "",
+      product_type: payload.product_type ?? "",
+      status: "active",
+      variants: [
+        {
+          sku: payload.sku,
+          price: payload.price,
+        },
+      ],
+    },
+  });
+}
+
+/**
+ * Validate that Shopify credentials are present.
+ * Returns a ShopifyClientConfig or throws ShopifyCredentialsMissingError.
+ */
+export function requireShopifyConfig(
+  storeDomain: string | undefined,
+  accessToken: string | undefined
+): ShopifyClientConfig {
+  if (!storeDomain || !accessToken) {
+    throw new ShopifyCredentialsMissingError();
+  }
+  return { storeDomain, accessToken };
+}

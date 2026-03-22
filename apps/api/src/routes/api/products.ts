@@ -11,6 +11,13 @@ import {
   createProduct,
   updateProduct,
 } from "../../lib/services/product-service.js";
+import {
+  publishProduct,
+  PublishGateError,
+  ShopifyApiError,
+  ShopifyCredentialsMissingError,
+} from "../../lib/services/publish-service.js";
+import { requireShopifyConfig } from "../../lib/services/shopify-client.js";
 
 const productsRoute: FastifyPluginAsync = async (fastify) => {
   // GET /api/products
@@ -106,6 +113,70 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
         return reply.status(404).send(err("Product not found"));
       }
       return reply.send(ok(product));
+    }
+  );
+
+  // POST /api/products/:id/publish
+  // Approval-gated Shopify publish.
+  // Gate: product must be status=active with a non-null targetPrice.
+  // On success: persists shopifyProductId, writes audit log, creates workflow run.
+  // On failure: product record is left unchanged.
+  fastify.post<{ Params: { id: string } }>(
+    "/:id/publish",
+    async (request, reply) => {
+      // Validate credentials before any DB work
+      let shopifyConfig;
+      try {
+        shopifyConfig = requireShopifyConfig(
+          fastify.config.SHOPIFY_STORE_DOMAIN,
+          fastify.config.SHOPIFY_ACCESS_TOKEN
+        );
+      } catch (e) {
+        if (e instanceof ShopifyCredentialsMissingError) {
+          return reply.status(503).send(
+            err("Shopify credentials are not configured", {
+              hint: "Set SHOPIFY_STORE_DOMAIN and SHOPIFY_ACCESS_TOKEN environment variables.",
+            })
+          );
+        }
+        throw e;
+      }
+
+      try {
+        const result = await publishProduct(
+          fastify.db,
+          request.params.id,
+          shopifyConfig
+        );
+
+        return reply.status(200).send(
+          ok({
+            product: result.product,
+            shopifyProductId: result.shopifyProductId,
+            shopifyVariantId: result.shopifyVariantId,
+            created: result.created,
+          })
+        );
+      } catch (e) {
+        if ((e as { notFound?: boolean }).notFound) {
+          return reply.status(404).send(err("Product not found"));
+        }
+        if (e instanceof PublishGateError) {
+          return reply.status(422).send(err(e.reason));
+        }
+        if (e instanceof ShopifyApiError) {
+          fastify.log.error(
+            { shopifyStatus: e.status, shopifyErrors: e.shopifyErrors, productId: request.params.id },
+            "Shopify API error during publish"
+          );
+          return reply.status(502).send(
+            err("Shopify API error — publish failed", {
+              shopifyStatus: e.status,
+            })
+          );
+        }
+        throw e; // bubble to global error handler
+      }
     }
   );
 };

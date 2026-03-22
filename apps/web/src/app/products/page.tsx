@@ -1,6 +1,7 @@
 import { getProducts } from "../../lib/api";
 import { CreateProductForm } from "../../components/products/CreateProductForm";
 import { ProductStatusSelect } from "../../components/products/ProductStatusSelect";
+import { ProductPublishButton } from "../../components/products/ProductPublishButton";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +51,8 @@ export default async function ProductsPage() {
                 <th className="pb-3 pr-6 font-medium">Status</th>
                 <th className="pb-3 pr-6 font-medium">Price</th>
                 <th className="pb-3 pr-6 font-medium">Margin</th>
-                <th className="pb-3 font-medium">Supplier</th>
+                <th className="pb-3 pr-6 font-medium">Supplier</th>
+                <th className="pb-3 font-medium">Shopify</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#2a2d3e]">
@@ -89,8 +91,15 @@ export default async function ProductsPage() {
                       <span className="text-[#555a75]">—</span>
                     )}
                   </td>
-                  <td className="py-3">
+                  <td className="py-3 pr-6">
                     {p.supplier?.supplierName ?? "—"}
+                  </td>
+                  <td className="py-3">
+                    <ProductPublishButton
+                      productId={p.id}
+                      productStatus={p.status}
+                      shopifyProductId={p.shopifyProductId}
+                    />
                   </td>
                 </tr>
               ))}

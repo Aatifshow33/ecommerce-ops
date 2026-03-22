@@ -1,13 +1,13 @@
 # Current State
 
 ## Current phase
-Phase 9 complete
+Phase 10 complete
 
 ## Owner
 Claude Code + Codex
 
 ## Last verified commit
-af48053
+5b1a4fc (Phase 9) — Phase 10 pending commit
 
 ## What is complete
 
@@ -102,34 +102,66 @@ af48053
 - Order-update workflow runs surfaced in /workflow-runs
 - Operator workflow mutation layer verified end to end with clean build/typecheck
 
+### Phase 10
+- `shopify-client.ts` added: thin native-fetch Shopify Admin REST wrapper (no external SDK)
+  - `createShopifyProduct` / `updateShopifyProduct` (POST/PUT to Admin API 2024-01)
+  - `ShopifyApiError` typed class carries HTTP status + Shopify error body
+  - `ShopifyCredentialsMissingError` for unconfigured credentials
+  - `requireShopifyConfig(storeDomain, accessToken)` — validates presence before any call
+- `publish-service.ts` added: full publish business logic with strict safety guarantees
+  - Approval gate: `status === "active"` AND `targetPrice` not null — 422 with descriptive reason on failure
+  - WorkflowRun created for every publish attempt (`product-publish`, trigger=manual, ref=productId)
+  - Audit log on attempt (before Shopify call), audit log on success (with Shopify IDs), audit log on failure
+  - `shopifyProductId` persisted ONLY on success — product record untouched on any failure path
+  - Idempotent: if `shopifyProductId` already exists, calls PUT (update) not POST (create)
+- `POST /api/products/:id/publish` added to products route; thin handler with typed error mapping:
+  - 503 if credentials missing (checked before any DB work)
+  - 404 if product not found
+  - 422 if approval gate fails (with reason string)
+  - 502 if Shopify API returns error (logs shopifyStatus for debugging)
+  - 200 with `{ product, shopifyProductId, shopifyVariantId, created }` on success
+- `SHOPIFY_STORE_DOMAIN` + `SHOPIFY_ACCESS_TOKEN` added to env plugin as optional properties
+- `shopifyProductId` added to `ProductSummary` in `apps/web/src/lib/api.ts`
+- `publishProductAction` server action added to `apps/web/src/lib/actions.ts`
+- `ProductPublishButton` client component added:
+  - Renders only for `status === "active"` products (invisible otherwise)
+  - Shows "Publish to Shopify" button if not yet published; "Sync to Shopify" + green ID badge if already has a Shopify ID
+  - Loading state while pending; error message with auto-clear
+- Products page wired with Shopify column and `ProductPublishButton` per row
+- Verification results:
+  - 503 returned when `SHOPIFY_STORE_DOMAIN`/`SHOPIFY_ACCESS_TOKEN` not set ✓
+  - 422 returned for `draft` product with message "only active products can be published" ✓
+  - 422 returned for `active` product with no `targetPrice` with message about missing price ✓
+  - 404 returned for nonexistent product ID ✓
+  - 502 returned when Shopify API rejects request (401 from fake token) ✓
+  - Product `shopifyProductId` remains null after failed publish (record untouched) ✓
+  - `product-publish | failed` workflow run visible in `/api/workflows/runs` feed ✓
+  - Build remains green: 9 dynamic routes
+
 ## What is intentionally stubbed
 - AI/OpenAI service layer
 - JWT/auth middleware
 - Klaviyo/Meta/Merchant wrappers
-- Shopify product publish flow
 - n8n callback handler / broader workflow pack wiring
 - full external sync layer
 - advanced queue/background job architecture
-- deeper audit-log UI visibility if not yet implemented
-- richer approval-gated commerce publishing flow
+- env plugin MONOREPO_ROOT path is computed as `apps/` not monorepo root (off by one parent level) — Shopify vars must be set in shell/process env directly, not via .env file at monorepo root
+- Shopify publish success path requires real `SHOPIFY_STORE_DOMAIN` + `SHOPIFY_ACCESS_TOKEN`
 
 ## What is broken
 - Nothing currently verified as broken
 - Fastify request logger still uses deprecated reply.getResponseTime() and should later move to reply.elapsedTime
-- Local Prisma workflow currently depends on .env being available in apps/api/.env
+- env plugin MONOREPO_ROOT is `apps/` not project root — dotenv path resolves to `apps/.env` which doesn't exist; all env vars must be set in shell or the actual env at the correct path
 - Margin Alerts card still intentionally unresolved / placeholder
 - Test/junk order 7777777 with zero totals remains in dataset and should be cleaned up in a later hygiene pass
 
 ## Next exact task
-Phase 10 only:
-- implement approval-gated Shopify publish flow
-- add Shopify service/gateway layer with clean boundaries
-- add guarded POST /api/products/:id/publish
-- persist Shopify identifiers returned from publish
-- prevent products from being marked published when Shopify calls fail
-- add audit log coverage for publish attempts and outcomes
-- add minimal operator visibility for publish state if useful and low-risk
-- keep the repo runnable
+Phase 11 candidates:
+- Fix env plugin MONOREPO_ROOT path (add one extra `..` level)
+- Shopify publish success path end-to-end test with real credentials
+- Product variant sync on publish (persist `shopifyVariantId` to `ProductVariant` records)
+- Richer audit log UI view (timeline or drill-down per entity)
+- Dashboard Margin Alerts stat card wired to real low-margin product count
 
 Do not implement yet:
 - AI/OpenAI
@@ -152,6 +184,9 @@ Do not implement yet:
 - apps/api/src/lib/utils/idempotency.ts
 - apps/api/src/lib/utils/workflow.ts
 - apps/api/src/lib/utils/shopify-verify.ts
+- apps/api/src/lib/services/shopify-client.ts
+- apps/api/src/lib/services/publish-service.ts
+- apps/web/src/components/products/ProductPublishButton.tsx
 - apps/api/src/lib/services/economics.ts
 - apps/api/src/lib/services/shopify-ingestion.ts
 - apps/api/src/lib/services/candidate-service.ts

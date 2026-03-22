@@ -38,6 +38,12 @@ const schema = {
     SHOPIFY_WEBHOOK_SECRET: {
       type: "string",
     },
+    SHOPIFY_STORE_DOMAIN: {
+      type: "string",
+    },
+    SHOPIFY_ACCESS_TOKEN: {
+      type: "string",
+    },
   },
 };
 
@@ -51,6 +57,8 @@ declare module "fastify" {
       DATABASE_URL: string;
       JWT_SECRET: string;
       SHOPIFY_WEBHOOK_SECRET: string | undefined;
+      SHOPIFY_STORE_DOMAIN: string | undefined;
+      SHOPIFY_ACCESS_TOKEN: string | undefined;
     };
   }
 }

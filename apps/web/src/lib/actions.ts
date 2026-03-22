@@ -138,6 +138,23 @@ export async function updateProductAction(
   return result;
 }
 
+export async function publishProductAction(id: string): Promise<ActionResult> {
+  try {
+    const res = await fetch(`${API_URL}/api/products/${id}/publish`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    });
+    const json = (await res.json()) as { success: boolean; error?: string; details?: unknown };
+    if (!json.success) {
+      return { error: json.error ?? "Publish failed" };
+    }
+    revalidatePath("/products");
+    return { success: true };
+  } catch {
+    return { error: "API unavailable — is the server running?" };
+  }
+}
+
 // ── Creatives ─────────────────────────────────────────────────────────────────
 
 export async function createCreativeAction(

@@ -76,6 +76,7 @@ export interface ProductSummary {
   sku: string;
   title: string;
   status: string;
+  shopifyProductId: string | null;
   grossMarginTarget: number | null;
   targetPrice: string | null;
   supplier?: { supplierName: string } | null;
