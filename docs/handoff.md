@@ -7,7 +7,7 @@ Phase 13 complete
 Claude Code + Codex
 
 ## Last verified commit
-0bd91ef
+476627a
 
 ## What is complete
 
@@ -137,12 +137,18 @@ Claude Code + Codex
 - Build green: 9 dynamic routes
 
 ### Phase 13
-- `publish-service.ts`: on successful publish, `shopifyVariantId` now persisted to matching `ProductVariant` record (matched by `productId + sku`) via `updateMany` — non-fatal no-op if no variant matches
-- `publishProductAction` in `actions.ts` upgraded: returns `{ success: true; shopifyProductId: string; created: boolean }` on success (extracts from API `data` envelope) instead of bare `{ success: true }`; new `PublishResult` type exported
-- `ProductPublishButton`: success flash added — shows "Published!" (new create) or "Synced!" (update) in green for 3s after successful publish, then clears; visible during revalidation round-trip
-- All failure paths re-verified: 404 (missing product), 422 (no price), 502 (fake token) — `shopifyProductId` confirmed null after every failure
-- Real Shopify success path not exercised — no live credentials set in root `.env`; uncomment `SHOPIFY_STORE_DOMAIN` + `SHOPIFY_ACCESS_TOKEN` to enable
-- Build green: 9 dynamic routes
+- Shopify publish success-path code completed
+- `shopifyVariantId` persisted to `ProductVariant` on successful publish
+- `publishProductAction` now returns structured success metadata including `shopifyProductId` and `created`
+- Product publish button now shows explicit success feedback:
+  - `Published!` on first create
+  - `Synced!` on resync
+- Failure paths re-verified:
+  - 404
+  - 422
+  - 502
+- Failed publish still does not persist Shopify identifiers
+- Real live success-path verification remains pending valid Shopify credentials in root `.env`
 
 ## What is intentionally stubbed
 - AI/OpenAI service layer
@@ -161,11 +167,13 @@ Claude Code + Codex
 - Real Shopify publish success path not exercised — needs live `SHOPIFY_STORE_DOMAIN` + `SHOPIFY_ACCESS_TOKEN` in root `.env`
 
 ## Next exact task
-Phase 14 candidates:
-- Verify real Shopify publish success path with live credentials (uncomment vars in root `.env`)
-- Richer audit log UI view (timeline or drill-down per entity)
-- Dashboard Margin Alerts stat card wired to real low-margin product count
-- Hygiene: remove test/junk order 7777777 from seed data
+Phase 14 only:
+- add post-publish operator visibility and reconciliation
+- surface publish history / latest publish outcome in the dashboard
+- improve audit/workflow visibility for publish events
+- add safe resync/retry clarity where directly useful
+- clean up obvious test/junk records where low-risk
+- keep the repo runnable
 
 Do not implement yet:
 - AI/OpenAI
