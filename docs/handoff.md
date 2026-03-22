@@ -1,7 +1,7 @@
 # Current State
 
 ## Current phase
-Phase 14 complete
+Phase 15 complete
 
 ## Owner
 Claude Code + Codex
@@ -161,6 +161,17 @@ Claude Code + Codex
 - Junk order 7777777 confirmed as transient test artifact, not seed data
 - Repo remains build-clean and typecheck-clean
 
+### Phase 15
+- `GET /api/products` now batch-fetches the most recent `product-publish` WorkflowRun per product (single extra query, not N+1) and attaches it as `lastPublishRun` in the response
+- `LastPublishRun` interface added to `api.ts` with `status`, `completedAt`, `errorMessage`, `createdAt`
+- `ProductSummary` extended with `lastPublishRun: LastPublishRun | null`
+- `ProductPublishButton` updated to use real publish run data instead of generic `updatedAt`:
+  - Published state: `published {date}` using `lastPublishRun.completedAt` when status = "completed"
+  - Published state: `last sync failed` (orange-dim) with error tooltip when last run failed
+  - Ready (unpublished) state: `prev attempt failed` note when last run failed — operators see retry context before clicking
+- Failure safety confirmed: `shopifyProductId` remains null after failed publish; `lastPublishRun.status = "failed"` correctly reflects outcome
+- Build green: 9 dynamic routes
+
 ## What is intentionally stubbed
 - AI/OpenAI service layer
 - JWT/auth middleware
@@ -179,12 +190,10 @@ Claude Code + Codex
 - Real Shopify publish success path is still not verified end to end because valid live credentials were not used in verification
 
 ## Next exact task
-Phase 15 only:
-- add true publish history / latest successful publish visibility using workflow and audit data, not generic product updatedAt
-- improve publish retry and resync clarity for operators
-- surface clearer publish outcome history in the dashboard
-- improve reconciliation visibility for Shopify-linked products
-- keep the repo runnable
+Phase 16 candidates:
+- Wire Dashboard Margin Alerts stat card to real low-margin product count
+- Richer audit log UI view (timeline or drill-down per entity)
+- Verify real Shopify publish success path with live credentials (uncomment vars in root `.env`)
 
 Do not implement yet:
 - AI/OpenAI

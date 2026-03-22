@@ -71,6 +71,13 @@ export interface CandidateSummary {
   source: string;
 }
 
+export interface LastPublishRun {
+  status: string;
+  completedAt: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+}
+
 export interface ProductSummary {
   id: string;
   sku: string;
@@ -80,6 +87,7 @@ export interface ProductSummary {
   grossMarginTarget: number | null;
   targetPrice: string | null;
   updatedAt: string;
+  lastPublishRun: LastPublishRun | null;
   supplier?: { supplierName: string } | null;
 }
 

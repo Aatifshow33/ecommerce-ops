@@ -55,7 +55,31 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
       fastify.db.product.count({ where }),
     ]);
 
-    return reply.send(paginated(items, total, page, limit));
+    // Attach the most-recent product-publish WorkflowRun to each product.
+    // Single batch query — not N+1.
+    const productIds = items.map((p) => p.id);
+    const publishRuns = productIds.length > 0
+      ? await fastify.db.workflowRun.findMany({
+          where: { workflowName: "product-publish", triggerRef: { in: productIds } },
+          orderBy: { createdAt: "desc" },
+          select: { triggerRef: true, status: true, completedAt: true, errorMessage: true, createdAt: true },
+        })
+      : [];
+
+    // Keep only the most recent run per product (results are already desc by createdAt)
+    const lastPublishRunByProduct: Record<string, typeof publishRuns[number]> = {};
+    for (const run of publishRuns) {
+      if (run.triggerRef && !lastPublishRunByProduct[run.triggerRef]) {
+        lastPublishRunByProduct[run.triggerRef] = run;
+      }
+    }
+
+    const enrichedItems = items.map((p) => ({
+      ...p,
+      lastPublishRun: lastPublishRunByProduct[p.id] ?? null,
+    }));
+
+    return reply.send(paginated(enrichedItems, total, page, limit));
   });
 
   // GET /api/products/:id

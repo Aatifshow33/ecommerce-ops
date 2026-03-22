@@ -2,16 +2,17 @@
 
 import { useState, useTransition } from "react";
 import { publishProductAction } from "../../lib/actions";
+import type { LastPublishRun } from "../../lib/api";
 
 interface Props {
   productId: string;
   productStatus: string;
   targetPrice: string | null;
   shopifyProductId: string | null;
-  updatedAt: string;
+  lastPublishRun: LastPublishRun | null;
 }
 
-function formatSyncDate(iso: string): string {
+function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -25,7 +26,7 @@ export function ProductPublishButton({
   productStatus,
   targetPrice,
   shopifyProductId,
-  updatedAt,
+  lastPublishRun,
 }: Props) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -66,14 +67,33 @@ export function ProductPublishButton({
 
   // ── Published: has Shopify ID ─────────────────────────────────────────────
   if (shopifyProductId) {
+    const lastSuccessAt =
+      lastPublishRun?.status === "completed" && lastPublishRun.completedAt
+        ? lastPublishRun.completedAt
+        : null;
+    const lastRunFailed = lastPublishRun?.status === "failed";
+
     return (
       <div className="flex flex-col items-start gap-0.5">
         <span className="rounded bg-green-900/40 px-1.5 py-0.5 font-mono text-[10px] text-green-400">
           {shopifyProductId}
         </span>
-        <span className="text-[9px] text-[#555a75]" title={`Last updated: ${formatSyncDate(updatedAt)}`}>
-          updated {formatSyncDate(updatedAt)}
-        </span>
+        {lastSuccessAt && (
+          <span
+            className="text-[9px] text-[#555a75]"
+            title={`Published to Shopify: ${formatDate(lastSuccessAt)}`}
+          >
+            published {formatDate(lastSuccessAt)}
+          </span>
+        )}
+        {lastRunFailed && !lastSuccessAt && (
+          <span
+            className="text-[9px] text-orange-400/70"
+            title={lastPublishRun?.errorMessage ?? "Last sync attempt failed"}
+          >
+            last sync failed
+          </span>
+        )}
         <button
           onClick={handlePublish}
           disabled={isPending}
@@ -92,6 +112,8 @@ export function ProductPublishButton({
   }
 
   // ── Ready: active + price, not yet published ──────────────────────────────
+  const hadFailedAttempt = lastPublishRun?.status === "failed";
+
   return (
     <div className="flex flex-col items-start gap-0.5">
       <button
@@ -101,6 +123,14 @@ export function ProductPublishButton({
       >
         {isPending ? "Publishing…" : "Publish to Shopify"}
       </button>
+      {hadFailedAttempt && !isPending && !error && (
+        <span
+          className="text-[9px] text-[#555a75]"
+          title={lastPublishRun?.errorMessage ?? "Previous attempt failed"}
+        >
+          prev attempt failed
+        </span>
+      )}
       {successLabel && (
         <span className="text-[10px] text-green-400">{successLabel}</span>
       )}
