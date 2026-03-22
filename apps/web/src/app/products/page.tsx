@@ -100,6 +100,7 @@ export default async function ProductsPage() {
                       productStatus={p.status}
                       targetPrice={p.targetPrice}
                       shopifyProductId={p.shopifyProductId}
+                      updatedAt={p.updatedAt}
                     />
                   </td>
                 </tr>

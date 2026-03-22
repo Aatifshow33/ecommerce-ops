@@ -27,21 +27,41 @@ export default async function WorkflowRunsPage() {
   const running = runs.filter((r) => r.status === "running").length;
   const failed = runs.filter((r) => r.status === "failed").length;
 
+  const publishRuns = runs.filter((r) => r.workflowName === "product-publish");
+  const publishCompleted = publishRuns.filter((r) => r.status === "completed").length;
+  const publishFailed = publishRuns.filter((r) => r.status === "failed").length;
+
   return (
     <div className="p-8">
       {/* Header */}
-      <div className="mb-6 flex items-baseline gap-3">
-        <h1 className="text-xl font-semibold text-white">Workflow Runs</h1>
-        {total > 0 && (
-          <span className="text-sm text-[#8b8fa8]">
-            {running > 0 && (
-              <span className="text-blue-400">{running} running · </span>
+      <div className="mb-6">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-xl font-semibold text-white">Workflow Runs</h1>
+          {total > 0 && (
+            <span className="text-sm text-[#8b8fa8]">
+              {running > 0 && (
+                <span className="text-blue-400">{running} running · </span>
+              )}
+              {failed > 0 && (
+                <span className="text-red-400">{failed} failed · </span>
+              )}
+              {total} total
+            </span>
+          )}
+        </div>
+        {publishRuns.length > 0 && (
+          <div className="mt-1 flex items-center gap-2 text-xs text-[#8b8fa8]">
+            <span className="text-indigo-400">Shopify publish:</span>
+            {publishCompleted > 0 && (
+              <span className="text-green-400">{publishCompleted} succeeded</span>
             )}
-            {failed > 0 && (
-              <span className="text-red-400">{failed} failed · </span>
+            {publishCompleted > 0 && publishFailed > 0 && (
+              <span>·</span>
             )}
-            {total} total
-          </span>
+            {publishFailed > 0 && (
+              <span className="text-red-400">{publishFailed} failed</span>
+            )}
+          </div>
         )}
       </div>
 
@@ -66,14 +86,25 @@ export default async function WorkflowRunsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#2a2d3e]">
-              {runs.map((r) => (
+              {runs.map((r) => {
+                const isPublish = r.workflowName === "product-publish";
+                return (
                 <tr key={r.id} className="text-[#c9cdd9]">
-                  <td className="py-3 pr-6 font-mono text-xs text-white">
-                    {r.workflowName}
+                  <td className="py-3 pr-6 font-mono text-xs">
+                    <span className={isPublish ? "text-indigo-400" : "text-white"}>
+                      {r.workflowName}
+                    </span>
                   </td>
                   <td className="py-3 pr-6 text-xs capitalize">{r.triggerType}</td>
-                  <td className="py-3 pr-6 font-mono text-xs text-[#8b8fa8] max-w-[120px] truncate">
-                    {r.triggerRef ?? "—"}
+                  <td className="py-3 pr-6 text-xs text-[#8b8fa8] max-w-[160px]">
+                    {r.triggerRef ? (
+                      <span className="flex flex-col">
+                        {isPublish && (
+                          <span className="text-[9px] text-indigo-400/70">product</span>
+                        )}
+                        <span className="font-mono truncate">{r.triggerRef}</span>
+                      </span>
+                    ) : "—"}
                   </td>
                   <td
                     className={`py-3 pr-6 text-xs font-medium capitalize ${STATUS_COLORS[r.status] ?? "text-[#8b8fa8]"}`}
@@ -90,7 +121,8 @@ export default async function WorkflowRunsPage() {
                     {r.errorMessage ?? "—"}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -1,7 +1,7 @@
 # Current State
 
 ## Current phase
-Phase 13 complete
+Phase 14 complete
 
 ## Owner
 Claude Code + Codex
@@ -143,12 +143,19 @@ Claude Code + Codex
 - Product publish button now shows explicit success feedback:
   - `Published!` on first create
   - `Synced!` on resync
-- Failure paths re-verified:
-  - 404
-  - 422
-  - 502
+- Failure paths re-verified: 404, 422, 502
 - Failed publish still does not persist Shopify identifiers
 - Real live success-path verification remains pending valid Shopify credentials in root `.env`
+
+### Phase 14
+- `updatedAt` added to `ProductSummary` in `api.ts` — already present in API response, now typed
+- Published products now show last-sync timestamp under Shopify ID badge: `synced Mar 22, 03:14 PM` with title tooltip
+- Workflow runs page enhanced with publish-specific operator visibility:
+  - Header subtitle: `Shopify publish: N succeeded · N failed` when any publish runs exist
+  - `product-publish` workflow name rows rendered in indigo for fast visual scan
+  - Ref column for publish runs shows `product` context label above the UUID
+- Junk order 7777777: not present in seed — was a transient test artifact; `prisma db seed` removes it on re-run; no seed changes needed
+- Build green: 9 dynamic routes
 
 ## What is intentionally stubbed
 - AI/OpenAI service layer
@@ -163,17 +170,13 @@ Claude Code + Codex
 - Nothing currently verified as broken
 - Fastify request logger still uses deprecated reply.getResponseTime() and should later move to reply.elapsedTime
 - Margin Alerts card still intentionally unresolved / placeholder
-- Test/junk order 7777777 with zero totals remains in dataset and should be cleaned up in a later hygiene pass
 - Real Shopify publish success path not exercised — needs live `SHOPIFY_STORE_DOMAIN` + `SHOPIFY_ACCESS_TOKEN` in root `.env`
 
 ## Next exact task
-Phase 14 only:
-- add post-publish operator visibility and reconciliation
-- surface publish history / latest publish outcome in the dashboard
-- improve audit/workflow visibility for publish events
-- add safe resync/retry clarity where directly useful
-- clean up obvious test/junk records where low-risk
-- keep the repo runnable
+Phase 15 candidates:
+- Wire Dashboard Margin Alerts stat card to real low-margin product count
+- Richer audit log UI view (timeline or drill-down per entity)
+- Verify real Shopify publish success path with live credentials
 
 Do not implement yet:
 - AI/OpenAI

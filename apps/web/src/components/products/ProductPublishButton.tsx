@@ -8,6 +8,16 @@ interface Props {
   productStatus: string;
   targetPrice: string | null;
   shopifyProductId: string | null;
+  updatedAt: string;
+}
+
+function formatSyncDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 export function ProductPublishButton({
@@ -15,6 +25,7 @@ export function ProductPublishButton({
   productStatus,
   targetPrice,
   shopifyProductId,
+  updatedAt,
 }: Props) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +70,9 @@ export function ProductPublishButton({
       <div className="flex flex-col items-start gap-0.5">
         <span className="rounded bg-green-900/40 px-1.5 py-0.5 font-mono text-[10px] text-green-400">
           {shopifyProductId}
+        </span>
+        <span className="text-[9px] text-[#555a75]" title={`Last synced: ${formatSyncDate(updatedAt)}`}>
+          {formatSyncDate(updatedAt)}
         </span>
         <button
           onClick={handlePublish}
