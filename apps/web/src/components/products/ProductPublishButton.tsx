@@ -6,21 +6,35 @@ import { publishProductAction } from "../../lib/actions";
 interface Props {
   productId: string;
   productStatus: string;
+  targetPrice: string | null;
   shopifyProductId: string | null;
 }
 
 export function ProductPublishButton({
   productId,
   productStatus,
+  targetPrice,
   shopifyProductId,
 }: Props) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [flashError, setFlashError] = useState(false);
 
-  // Only active products can be published
+  // ── Blocked: non-active product ───────────────────────────────────────────
   if (productStatus !== "active") {
-    return null;
+    return (
+      <span className="rounded bg-[#1e2030] px-1.5 py-0.5 text-[10px] text-[#555a75]">
+        {productStatus}
+      </span>
+    );
+  }
+
+  // ── Blocked: active but no price set ─────────────────────────────────────
+  if (targetPrice == null) {
+    return (
+      <span className="text-[10px] text-[#555a75]" title="Set a target price before publishing">
+        set price to publish
+      </span>
+    );
   }
 
   function handlePublish() {
@@ -29,12 +43,12 @@ export function ProductPublishButton({
       const result = await publishProductAction(productId);
       if ("error" in result) {
         setError(result.error);
-        setFlashError(true);
-        setTimeout(() => setFlashError(false), 3000);
+        setTimeout(() => setError(null), 4000);
       }
     });
   }
 
+  // ── Published: has Shopify ID ─────────────────────────────────────────────
   if (shopifyProductId) {
     return (
       <div className="flex flex-col items-start gap-0.5">
@@ -49,16 +63,13 @@ export function ProductPublishButton({
           {isPending ? "Syncing…" : "Sync to Shopify"}
         </button>
         {error && (
-          <span
-            className={`text-[10px] transition-colors ${flashError ? "text-red-400" : "text-[#8b8fa8]"}`}
-          >
-            {error}
-          </span>
+          <span className="text-[10px] text-red-400">{error}</span>
         )}
       </div>
     );
   }
 
+  // ── Ready: active + price, not yet published ──────────────────────────────
   return (
     <div className="flex flex-col items-start gap-0.5">
       <button
@@ -69,11 +80,7 @@ export function ProductPublishButton({
         {isPending ? "Publishing…" : "Publish to Shopify"}
       </button>
       {error && (
-        <span
-          className={`text-[10px] transition-colors ${flashError ? "text-red-400" : "text-[#8b8fa8]"}`}
-        >
-          {error}
-        </span>
+        <span className="text-[10px] text-red-400">{error}</span>
       )}
     </div>
   );

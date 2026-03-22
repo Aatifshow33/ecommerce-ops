@@ -1,7 +1,7 @@
 # Current State
 
 ## Current phase
-Phase 11 complete
+Phase 12 complete
 
 ## Owner
 Claude Code + Codex
@@ -124,6 +124,18 @@ Claude Code + Codex
 - Publish gate/failure paths re-confirmed after env fix
 - Known operator setup is now: uncomment or populate SHOPIFY_STORE_DOMAIN and SHOPIFY_ACCESS_TOKEN in the root .env to enable real publish attempts
 
+### Phase 12
+- `ProductPublishButton` hardened with four distinct publish states:
+  - non-active product: muted status chip (`draft`, `archived`, etc.) — no blank cell
+  - active + no `targetPrice`: muted "set price to publish" blocked text — gates client-side, no wasted API call
+  - active + price + unpublished: "Publish to Shopify" button (indigo) with "Publishing…" pending state
+  - active + price + published: green monospace Shopify ID badge + "Sync to Shopify" link with "Syncing…" pending state
+- Error display simplified: shows red on failure, auto-clears after 4s (no lingering gray fade)
+- `targetPrice` prop added to `ProductPublishButton`; products page passes it through
+- All failure paths re-verified: 503 (no creds), 404 (missing product), 422 (no price), 502 (bad token)
+- Product `shopifyProductId` confirmed null after every failure path
+- Build green: 9 dynamic routes
+
 ## What is intentionally stubbed
 - AI/OpenAI service layer
 - JWT/auth middleware
@@ -131,8 +143,6 @@ Claude Code + Codex
 - n8n callback handler / broader workflow pack wiring
 - full external sync layer
 - advanced queue/background job architecture
-- deeper audit-log UI visibility if not yet implemented
-- richer publish-success UX once real Shopify credentials are used
 - cleanup of test/junk records
 
 ## What is broken
@@ -140,19 +150,14 @@ Claude Code + Codex
 - Fastify request logger still uses deprecated reply.getResponseTime() and should later move to reply.elapsedTime
 - Margin Alerts card still intentionally unresolved / placeholder
 - Test/junk order 7777777 with zero totals remains in dataset and should be cleaned up in a later hygiene pass
-- Real Shopify publish success path is still not verified end to end because valid live credentials were not used in verification
+- Real Shopify publish success path not yet verified end-to-end (requires valid SHOPIFY_STORE_DOMAIN + SHOPIFY_ACCESS_TOKEN in root .env)
 
 ## Next exact task
-Phase 12 only:
-- verify real Shopify publish success path if valid credentials are available
-- harden publish-state visibility in the dashboard
-- improve operator feedback for:
-  - publish pending
-  - publish success
-  - publish failure
-  - already published or blocked states
-- ensure failed publish never marks product published and never persists invalid Shopify identifiers
-- keep the repo runnable
+Phase 13 candidates:
+- Verify real Shopify publish success path with live credentials
+- Product variant sync on publish (persist shopifyVariantId to ProductVariant records)
+- Richer audit log UI view (timeline or drill-down per entity)
+- Dashboard Margin Alerts stat card wired to real low-margin product count
 
 Do not implement yet:
 - AI/OpenAI

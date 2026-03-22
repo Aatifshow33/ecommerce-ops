@@ -98,6 +98,7 @@ export default async function ProductsPage() {
                     <ProductPublishButton
                       productId={p.id}
                       productStatus={p.status}
+                      targetPrice={p.targetPrice}
                       shopifyProductId={p.shopifyProductId}
                     />
                   </td>
