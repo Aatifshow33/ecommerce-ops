@@ -7,7 +7,7 @@ Phase 14 complete
 Claude Code + Codex
 
 ## Last verified commit
-476627a
+2716686
 
 ## What is complete
 
@@ -113,7 +113,7 @@ Claude Code + Codex
   - 422 for active product missing price
   - 502 for rejected Shopify auth/token
 - Failed publish leaves product unchanged and does not persist Shopify identifiers
-- Failed publish creates workflow/audit visibility
+- Failed publish creates workflow and audit visibility
 - Build remained green
 
 ### Phase 11
@@ -121,41 +121,45 @@ Claude Code + Codex
 - API dotenv root path fixed by changing MONOREPO_ROOT from ../../.. to ../../../..
 - API now resolves the monorepo root .env instead of incorrectly resolving apps/.env
 - Shopify config no longer depends on shell-exported environment variables just to be discovered
-- Publish gate/failure paths re-confirmed after env fix
-- Known operator setup is now: uncomment or populate SHOPIFY_STORE_DOMAIN and SHOPIFY_ACCESS_TOKEN in the root .env to enable real publish attempts
+- Publish gate and failure paths re-confirmed after env fix
+- Operator setup is now: populate SHOPIFY_STORE_DOMAIN and SHOPIFY_ACCESS_TOKEN in the root .env to enable real publish attempts
 
 ### Phase 12
-- `ProductPublishButton` hardened with four distinct publish states:
-  - non-active product: muted status chip (`draft`, `archived`, etc.) — no blank cell
-  - active + no `targetPrice`: muted "set price to publish" blocked text — gates client-side, no wasted API call
-  - active + price + unpublished: "Publish to Shopify" button (indigo) with "Publishing…" pending state
-  - active + price + published: green monospace Shopify ID badge + "Sync to Shopify" link with "Syncing…" pending state
-- Error display simplified: shows red on failure, auto-clears after 4s (no lingering gray fade)
-- `targetPrice` prop added to `ProductPublishButton`; products page passes it through
-- All failure paths re-verified: 503 (no creds), 404 (missing product), 422 (no price), 502 (bad token)
-- Product `shopifyProductId` confirmed null after every failure path
-- Build green: 9 dynamic routes
+- Publish UI hardened with explicit client-side states:
+  - non-active product
+  - active with missing price
+  - publish pending
+  - already published / sync state
+- Client-side guardrails now block wasted publish calls for products without targetPrice
+- Publish failure feedback simplified and auto-clears cleanly
+- Failure paths re-confirmed:
+  - 503
+  - 404
+  - 422
+  - 502
+- Failed publish still leaves shopifyProductId null
 
 ### Phase 13
 - Shopify publish success-path code completed
-- `shopifyVariantId` persisted to `ProductVariant` on successful publish
-- `publishProductAction` now returns structured success metadata including `shopifyProductId` and `created`
+- shopifyVariantId persistence added to ProductVariant on successful publish
+- publishProductAction now returns structured success metadata including shopifyProductId and created
 - Product publish button now shows explicit success feedback:
-  - `Published!` on first create
-  - `Synced!` on resync
-- Failure paths re-verified: 404, 422, 502
-- Failed publish still does not persist Shopify identifiers
-- Real live success-path verification remains pending valid Shopify credentials in root `.env`
+  - Published! on first create
+  - Synced! on resync
+- Failure paths re-verified and remain safe
+- Real live success-path verification remains pending valid Shopify credentials in root .env
 
 ### Phase 14
-- `updatedAt` added to `ProductSummary` in `api.ts` — already present in API response, now typed
-- Published products now show last-sync timestamp under Shopify ID badge: `synced Mar 22, 03:14 PM` with title tooltip
-- Workflow runs page enhanced with publish-specific operator visibility:
-  - Header subtitle: `Shopify publish: N succeeded · N failed` when any publish runs exist
-  - `product-publish` workflow name rows rendered in indigo for fast visual scan
-  - Ref column for publish runs shows `product` context label above the UUID
-- Junk order 7777777: not present in seed — was a transient test artifact; `prisma db seed` removes it on re-run; no seed changes needed
-- Build green: 9 dynamic routes
+- Publish visibility and reconciliation UI improved
+- ProductSummary typing now includes updatedAt
+- Products page passes updatedAt into ProductPublishButton
+- Published state now shows updated timestamp under the Shopify ID badge
+- Workflow runs page improved for publish visibility:
+  - header summary for publish success/failure counts
+  - indigo styling for product-publish rows
+  - clearer product context in triggerRef cell
+- Junk order 7777777 confirmed as transient test artifact, not seed data
+- Repo remains build-clean and typecheck-clean
 
 ## What is intentionally stubbed
 - AI/OpenAI service layer
@@ -164,19 +168,23 @@ Claude Code + Codex
 - n8n callback handler / broader workflow pack wiring
 - full external sync layer
 - advanced queue/background job architecture
-- cleanup of test/junk records
+- deeper audit-log UI visibility beyond current workflow pages
+- real end-to-end Shopify publish success verification with live credentials
+- richer reconciliation tooling for Shopify-linked products
 
 ## What is broken
 - Nothing currently verified as broken
 - Fastify request logger still uses deprecated reply.getResponseTime() and should later move to reply.elapsedTime
 - Margin Alerts card still intentionally unresolved / placeholder
-- Real Shopify publish success path not exercised — needs live `SHOPIFY_STORE_DOMAIN` + `SHOPIFY_ACCESS_TOKEN` in root `.env`
+- Real Shopify publish success path is still not verified end to end because valid live credentials were not used in verification
 
 ## Next exact task
-Phase 15 candidates:
-- Wire Dashboard Margin Alerts stat card to real low-margin product count
-- Richer audit log UI view (timeline or drill-down per entity)
-- Verify real Shopify publish success path with live credentials
+Phase 15 only:
+- add true publish history / latest successful publish visibility using workflow and audit data, not generic product updatedAt
+- improve publish retry and resync clarity for operators
+- surface clearer publish outcome history in the dashboard
+- improve reconciliation visibility for Shopify-linked products
+- keep the repo runnable
 
 Do not implement yet:
 - AI/OpenAI
@@ -190,25 +198,33 @@ Do not implement yet:
 ## Files most relevant
 - apps/api/src/plugins/env.ts
 - apps/api/src/routes/api/products.ts
-- apps/api/src/lib/services/shopify-client.ts
-- apps/api/src/lib/services/publish-service.ts
-- apps/api/src/lib/utils/audit.ts
-- apps/api/src/lib/utils/workflow.ts
-- apps/web/src/components/products/ProductPublishButton.tsx
-- apps/web/src/app/products/page.tsx
-- apps/web/src/lib/actions.ts
-- apps/web/src/lib/api.ts
 - apps/api/src/routes/api/orders.ts
 - apps/api/src/routes/api/tickets.ts
 - apps/api/src/routes/api/suppliers.ts
+- apps/api/src/lib/services/shopify-client.ts
+- apps/api/src/lib/services/publish-service.ts
 - apps/api/src/lib/services/candidate-service.ts
 - apps/api/src/lib/services/product-service.ts
 - apps/api/src/lib/services/supplier-service.ts
 - apps/api/src/lib/services/shopify-ingestion.ts
 - apps/api/src/lib/services/economics.ts
+- apps/api/src/lib/utils/audit.ts
+- apps/api/src/lib/utils/workflow.ts
+- apps/api/src/lib/utils/idempotency.ts
+- apps/api/src/lib/utils/shopify-verify.ts
 - apps/api/src/scripts/verify-shopify-webhooks.ts
 - apps/api/prisma/schema.prisma
 - apps/api/prisma/seed.ts
+- apps/web/src/lib/actions.ts
+- apps/web/src/lib/api.ts
+- apps/web/src/app/page.tsx
+- apps/web/src/app/products/page.tsx
+- apps/web/src/app/workflow-runs/page.tsx
+- apps/web/src/app/support/page.tsx
+- apps/web/src/app/suppliers/page.tsx
+- apps/web/src/components/products/ProductPublishButton.tsx
+- apps/web/src/components/
+- apps/web/package.json
 - packages/shared/src/enums.ts
 - packages/shared/src/schemas/
 - packages/shared/src/contracts/index.ts
@@ -236,3 +252,4 @@ curl http://localhost:3001/api/orders
 curl http://localhost:3001/api/workflows/runs
 curl http://localhost:3001/api/tickets
 curl http://localhost:3001/api/suppliers
+curl http://localhost:3001/api/products
