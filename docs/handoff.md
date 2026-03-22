@@ -7,7 +7,7 @@ Phase 11 complete
 Claude Code + Codex
 
 ## Last verified commit
-Phase 11 — see git log
+0bd91ef
 
 ## What is complete
 
@@ -96,58 +96,33 @@ Phase 11 — see git log
 
 ### Phase 9
 - Dashboard/operator controls wired for order and ticket workflow updates
-- OrderFulfillmentSelect added with optimistic UI + auto-revert on failure
-- OrderRiskSelect added with optimistic UI + auto-revert on failure
-- TicketSentimentSelect added with optimistic UI + auto-revert on failure
+- OrderFulfillmentSelect added with optimistic UI and auto-revert on failure
+- OrderRiskSelect added with optimistic UI and auto-revert on failure
+- TicketSentimentSelect added with optimistic UI and auto-revert on failure
 - Order-update workflow runs surfaced in /workflow-runs
 - Operator workflow mutation layer verified end to end with clean build/typecheck
 
-### Phase 11
-- Fixed `MONOREPO_ROOT` in `apps/api/src/plugins/env.ts`: `../../..` → `../../../..` so dotenv resolves to monorepo root `.env` (not `apps/.env`)
-- `dotenv@17` now logs `injecting env (2) from ../../.env` on startup, confirming Shopify vars are read from file
-- SHOPIFY vars documented as commented placeholders in root `.env` — operators uncomment to activate
-- All publish gate paths re-verified end-to-end with credentials from file (no shell export required):
-  - 503 → no credentials in `.env`
-  - 404 → nonexistent product UUID
-  - 422 → active product with null targetPrice
-  - 502 → Shopify rejects fake access token (shopifyProductId remains null)
-- Typecheck and build remain green: 9 dynamic routes
-
 ### Phase 10
-- `shopify-client.ts` added: thin native-fetch Shopify Admin REST wrapper (no external SDK)
-  - `createShopifyProduct` / `updateShopifyProduct` (POST/PUT to Admin API 2024-01)
-  - `ShopifyApiError` typed class carries HTTP status + Shopify error body
-  - `ShopifyCredentialsMissingError` for unconfigured credentials
-  - `requireShopifyConfig(storeDomain, accessToken)` — validates presence before any call
-- `publish-service.ts` added: full publish business logic with strict safety guarantees
-  - Approval gate: `status === "active"` AND `targetPrice` not null — 422 with descriptive reason on failure
-  - WorkflowRun created for every publish attempt (`product-publish`, trigger=manual, ref=productId)
-  - Audit log on attempt (before Shopify call), audit log on success (with Shopify IDs), audit log on failure
-  - `shopifyProductId` persisted ONLY on success — product record untouched on any failure path
-  - Idempotent: if `shopifyProductId` already exists, calls PUT (update) not POST (create)
-- `POST /api/products/:id/publish` added to products route; thin handler with typed error mapping:
-  - 503 if credentials missing (checked before any DB work)
-  - 404 if product not found
-  - 422 if approval gate fails (with reason string)
-  - 502 if Shopify API returns error (logs shopifyStatus for debugging)
-  - 200 with `{ product, shopifyProductId, shopifyVariantId, created }` on success
-- `SHOPIFY_STORE_DOMAIN` + `SHOPIFY_ACCESS_TOKEN` added to env plugin as optional properties
-- `shopifyProductId` added to `ProductSummary` in `apps/web/src/lib/api.ts`
-- `publishProductAction` server action added to `apps/web/src/lib/actions.ts`
-- `ProductPublishButton` client component added:
-  - Renders only for `status === "active"` products (invisible otherwise)
-  - Shows "Publish to Shopify" button if not yet published; "Sync to Shopify" + green ID badge if already has a Shopify ID
-  - Loading state while pending; error message with auto-clear
-- Products page wired with Shopify column and `ProductPublishButton` per row
-- Verification results:
-  - 503 returned when `SHOPIFY_STORE_DOMAIN`/`SHOPIFY_ACCESS_TOKEN` not set ✓
-  - 422 returned for `draft` product with message "only active products can be published" ✓
-  - 422 returned for `active` product with no `targetPrice` with message about missing price ✓
-  - 404 returned for nonexistent product ID ✓
-  - 502 returned when Shopify API rejects request (401 from fake token) ✓
-  - Product `shopifyProductId` remains null after failed publish (record untouched) ✓
-  - `product-publish | failed` workflow run visible in `/api/workflows/runs` feed ✓
-  - Build remains green: 9 dynamic routes
+- Approval-gated Shopify publish flow added
+- Shopify service/gateway layer added
+- Guarded POST /api/products/:id/publish added
+- Product publish button added to products dashboard
+- Failure-path verification completed:
+  - 503 when credentials missing
+  - 404 for nonexistent product
+  - 422 for active product missing price
+  - 502 for rejected Shopify auth/token
+- Failed publish leaves product unchanged and does not persist Shopify identifiers
+- Failed publish creates workflow/audit visibility
+- Build remained green
+
+### Phase 11
+- Shopify env/config path hardened
+- API dotenv root path fixed by changing MONOREPO_ROOT from ../../.. to ../../../..
+- API now resolves the monorepo root .env instead of incorrectly resolving apps/.env
+- Shopify config no longer depends on shell-exported environment variables just to be discovered
+- Publish gate/failure paths re-confirmed after env fix
+- Known operator setup is now: uncomment or populate SHOPIFY_STORE_DOMAIN and SHOPIFY_ACCESS_TOKEN in the root .env to enable real publish attempts
 
 ## What is intentionally stubbed
 - AI/OpenAI service layer
@@ -156,60 +131,60 @@ Phase 11 — see git log
 - n8n callback handler / broader workflow pack wiring
 - full external sync layer
 - advanced queue/background job architecture
-- Shopify publish success path requires real `SHOPIFY_STORE_DOMAIN` + `SHOPIFY_ACCESS_TOKEN` (uncomment in root `.env`)
+- deeper audit-log UI visibility if not yet implemented
+- richer publish-success UX once real Shopify credentials are used
+- cleanup of test/junk records
 
 ## What is broken
 - Nothing currently verified as broken
 - Fastify request logger still uses deprecated reply.getResponseTime() and should later move to reply.elapsedTime
 - Margin Alerts card still intentionally unresolved / placeholder
 - Test/junk order 7777777 with zero totals remains in dataset and should be cleaned up in a later hygiene pass
+- Real Shopify publish success path is still not verified end to end because valid live credentials were not used in verification
 
 ## Next exact task
-Phase 12 candidates:
-- Shopify publish success path end-to-end test with real credentials
-- Product variant sync on publish (persist `shopifyVariantId` to `ProductVariant` records)
-- Richer audit log UI view (timeline or drill-down per entity)
-- Dashboard Margin Alerts stat card wired to real low-margin product count
+Phase 12 only:
+- verify real Shopify publish success path if valid credentials are available
+- harden publish-state visibility in the dashboard
+- improve operator feedback for:
+  - publish pending
+  - publish success
+  - publish failure
+  - already published or blocked states
+- ensure failed publish never marks product published and never persists invalid Shopify identifiers
+- keep the repo runnable
 
 Do not implement yet:
 - AI/OpenAI
 - JWT/auth
 - Klaviyo/Meta/Merchant
+- Shopify order sync redesign
 - n8n callback sprawl
 - broad frontend redesign
 - large background job systems
 
 ## Files most relevant
-- apps/api/prisma/schema.prisma
-- apps/api/prisma/seed.ts
-- apps/api/src/routes/api/webhooks.ts
-- apps/api/src/routes/api/tickets.ts
-- apps/api/src/routes/api/candidates.ts
+- apps/api/src/plugins/env.ts
 - apps/api/src/routes/api/products.ts
-- apps/api/src/routes/api/suppliers.ts
-- apps/api/src/routes/api/orders.ts
-- apps/api/src/lib/utils/audit.ts
-- apps/api/src/lib/utils/idempotency.ts
-- apps/api/src/lib/utils/workflow.ts
-- apps/api/src/lib/utils/shopify-verify.ts
 - apps/api/src/lib/services/shopify-client.ts
 - apps/api/src/lib/services/publish-service.ts
+- apps/api/src/lib/utils/audit.ts
+- apps/api/src/lib/utils/workflow.ts
 - apps/web/src/components/products/ProductPublishButton.tsx
-- apps/api/src/lib/services/economics.ts
-- apps/api/src/lib/services/shopify-ingestion.ts
+- apps/web/src/app/products/page.tsx
+- apps/web/src/lib/actions.ts
+- apps/web/src/lib/api.ts
+- apps/api/src/routes/api/orders.ts
+- apps/api/src/routes/api/tickets.ts
+- apps/api/src/routes/api/suppliers.ts
 - apps/api/src/lib/services/candidate-service.ts
 - apps/api/src/lib/services/product-service.ts
 - apps/api/src/lib/services/supplier-service.ts
+- apps/api/src/lib/services/shopify-ingestion.ts
+- apps/api/src/lib/services/economics.ts
 - apps/api/src/scripts/verify-shopify-webhooks.ts
-- apps/web/src/lib/actions.ts
-- apps/web/src/app/candidates/page.tsx
-- apps/web/src/app/products/page.tsx
-- apps/web/src/app/support/page.tsx
-- apps/web/src/app/suppliers/page.tsx
-- apps/web/src/app/workflow-runs/page.tsx
-- apps/web/src/app/page.tsx
-- apps/web/src/components/
-- apps/web/package.json
+- apps/api/prisma/schema.prisma
+- apps/api/prisma/seed.ts
 - packages/shared/src/enums.ts
 - packages/shared/src/schemas/
 - packages/shared/src/contracts/index.ts
