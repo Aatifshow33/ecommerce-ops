@@ -1,13 +1,13 @@
 # Current State
 
 ## Current phase
-Phase 10 complete
+Phase 11 complete
 
 ## Owner
 Claude Code + Codex
 
 ## Last verified commit
-5b1a4fc (Phase 9) — Phase 10 pending commit
+Phase 11 — see git log
 
 ## What is complete
 
@@ -102,6 +102,17 @@ Claude Code + Codex
 - Order-update workflow runs surfaced in /workflow-runs
 - Operator workflow mutation layer verified end to end with clean build/typecheck
 
+### Phase 11
+- Fixed `MONOREPO_ROOT` in `apps/api/src/plugins/env.ts`: `../../..` → `../../../..` so dotenv resolves to monorepo root `.env` (not `apps/.env`)
+- `dotenv@17` now logs `injecting env (2) from ../../.env` on startup, confirming Shopify vars are read from file
+- SHOPIFY vars documented as commented placeholders in root `.env` — operators uncomment to activate
+- All publish gate paths re-verified end-to-end with credentials from file (no shell export required):
+  - 503 → no credentials in `.env`
+  - 404 → nonexistent product UUID
+  - 422 → active product with null targetPrice
+  - 502 → Shopify rejects fake access token (shopifyProductId remains null)
+- Typecheck and build remain green: 9 dynamic routes
+
 ### Phase 10
 - `shopify-client.ts` added: thin native-fetch Shopify Admin REST wrapper (no external SDK)
   - `createShopifyProduct` / `updateShopifyProduct` (POST/PUT to Admin API 2024-01)
@@ -145,19 +156,16 @@ Claude Code + Codex
 - n8n callback handler / broader workflow pack wiring
 - full external sync layer
 - advanced queue/background job architecture
-- env plugin MONOREPO_ROOT path is computed as `apps/` not monorepo root (off by one parent level) — Shopify vars must be set in shell/process env directly, not via .env file at monorepo root
-- Shopify publish success path requires real `SHOPIFY_STORE_DOMAIN` + `SHOPIFY_ACCESS_TOKEN`
+- Shopify publish success path requires real `SHOPIFY_STORE_DOMAIN` + `SHOPIFY_ACCESS_TOKEN` (uncomment in root `.env`)
 
 ## What is broken
 - Nothing currently verified as broken
 - Fastify request logger still uses deprecated reply.getResponseTime() and should later move to reply.elapsedTime
-- env plugin MONOREPO_ROOT is `apps/` not project root — dotenv path resolves to `apps/.env` which doesn't exist; all env vars must be set in shell or the actual env at the correct path
 - Margin Alerts card still intentionally unresolved / placeholder
 - Test/junk order 7777777 with zero totals remains in dataset and should be cleaned up in a later hygiene pass
 
 ## Next exact task
-Phase 11 candidates:
-- Fix env plugin MONOREPO_ROOT path (add one extra `..` level)
+Phase 12 candidates:
 - Shopify publish success path end-to-end test with real credentials
 - Product variant sync on publish (persist `shopifyVariantId` to `ProductVariant` records)
 - Richer audit log UI view (timeline or drill-down per entity)

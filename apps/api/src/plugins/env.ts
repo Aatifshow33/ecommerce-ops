@@ -5,9 +5,9 @@ import fp from "fastify-plugin";
 import Env from "@fastify/env";
 
 // Resolve monorepo root so dotenv finds .env regardless of cwd
-// __dirname = apps/api/src → up 3 levels = monorepo root
+// __dirname = apps/api/src/plugins → up 4 levels = monorepo root
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const MONOREPO_ROOT = path.resolve(__dirname, "../../..");
+const MONOREPO_ROOT = path.resolve(__dirname, "../../../..");
 
 const schema = {
   type: "object",
