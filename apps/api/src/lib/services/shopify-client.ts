@@ -74,6 +74,20 @@ export interface ShopifyPublishResult {
   shopifyVariantId: string | null;
 }
 
+// ── Remote product shape (read-side) ─────────────────────────────────────────
+
+/** Minimal Shopify product fields returned by GET /products/{id}.json */
+export interface ShopifyRemoteProduct {
+  shopifyProductId: string;
+  title: string;
+  /** "active" | "draft" | "archived" */
+  shopifyStatus: string;
+  productType: string;
+  vendor: string;
+  firstVariantPrice: string | null;
+  firstVariantSku: string | null;
+}
+
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
 async function shopifyFetch(
@@ -172,6 +186,59 @@ export async function updateShopifyProduct(
       ],
     },
   });
+}
+
+/**
+ * Fetch a product from Shopify by its numeric Shopify product ID.
+ * Read-only — does not write or audit anything.
+ * Throws ShopifyApiError on non-2xx (including 404 if the product was deleted).
+ */
+export async function getShopifyProduct(
+  config: ShopifyClientConfig,
+  shopifyProductId: string
+): Promise<ShopifyRemoteProduct> {
+  const url = `${baseUrl(config)}/products/${shopifyProductId}.json`;
+
+  const res = await fetch(url, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Shopify-Access-Token": config.accessToken,
+    },
+  });
+
+  const json = (await res.json()) as {
+    product?: {
+      id?: number | string;
+      title?: string;
+      status?: string;
+      product_type?: string;
+      vendor?: string;
+      variants?: Array<{ price?: string; sku?: string }>;
+    };
+    errors?: unknown;
+  };
+
+  if (!res.ok) {
+    throw new ShopifyApiError(res.status, json.errors ?? json, url);
+  }
+
+  const product = json.product;
+  if (!product?.id) {
+    throw new ShopifyApiError(res.status, "Missing product in response", url);
+  }
+
+  const firstVariant = product.variants?.[0] ?? null;
+
+  return {
+    shopifyProductId: String(product.id),
+    title: product.title ?? "",
+    shopifyStatus: product.status ?? "",
+    productType: product.product_type ?? "",
+    vendor: product.vendor ?? "",
+    firstVariantPrice: firstVariant?.price ?? null,
+    firstVariantSku: firstVariant?.sku ?? null,
+  };
 }
 
 /**

@@ -18,6 +18,10 @@ import {
   ShopifyApiError,
   ShopifyCredentialsMissingError,
 } from "../../lib/services/publish-service.js";
+import {
+  reconcileProduct,
+  ReconcileGateError,
+} from "../../lib/services/reconcile-service.js";
 import { requireShopifyConfig } from "../../lib/services/shopify-client.js";
 
 const productsRoute: FastifyPluginAsync = async (fastify) => {
@@ -291,6 +295,59 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
           );
           return reply.status(502).send(
             err("Shopify API error — resync failed", {
+              shopifyStatus: e.status,
+            })
+          );
+        }
+        throw e;
+      }
+    }
+  );
+
+  // GET /api/products/:id/reconcile
+  // Pull current Shopify state and compare with local product data.
+  // Read-only — no writes, no audit log, no WorkflowRun.
+  // Gate: product must already be Shopify-linked.
+  // Returns ReconcileResult with status (in_sync | mismatch) and any field diffs.
+  fastify.get<{ Params: { id: string } }>(
+    "/:id/reconcile",
+    async (request, reply) => {
+      let shopifyConfig;
+      try {
+        shopifyConfig = requireShopifyConfig(
+          fastify.config.SHOPIFY_STORE_DOMAIN,
+          fastify.config.SHOPIFY_ACCESS_TOKEN
+        );
+      } catch (e) {
+        if (e instanceof ShopifyCredentialsMissingError) {
+          return reply.status(503).send(
+            err("Shopify credentials are not configured")
+          );
+        }
+        throw e;
+      }
+
+      try {
+        const result = await reconcileProduct(
+          fastify.db,
+          request.params.id,
+          shopifyConfig
+        );
+        return reply.send(ok(result));
+      } catch (e) {
+        if ((e as { notFound?: boolean }).notFound) {
+          return reply.status(404).send(err("Product not found"));
+        }
+        if (e instanceof ReconcileGateError) {
+          return reply.status(422).send(err(e.reason));
+        }
+        if (e instanceof ShopifyApiError) {
+          fastify.log.error(
+            { shopifyStatus: e.status, productId: request.params.id },
+            "Shopify API error during reconcile"
+          );
+          return reply.status(502).send(
+            err("Shopify API error — reconcile check failed", {
               shopifyStatus: e.status,
             })
           );

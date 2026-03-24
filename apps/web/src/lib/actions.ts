@@ -195,6 +195,58 @@ export async function resyncProductAction(id: string): Promise<ResyncResult> {
   }
 }
 
+// ── Reconciliation ────────────────────────────────────────────────────────────
+
+export interface ReconcileFieldDiff {
+  field: string;
+  local: string;
+  remote: string;
+}
+
+export type CheckReconcileResult =
+  | {
+      success: true;
+      status: "in_sync" | "mismatch";
+      diffs: ReconcileFieldDiff[];
+      checkedAt: string;
+      shopifyProductId: string;
+    }
+  | { error: string };
+
+/** Fetch current Shopify state for a linked product and compare with local data. */
+export async function checkReconciliationAction(
+  id: string
+): Promise<CheckReconcileResult> {
+  try {
+    const res = await fetch(`${API_URL}/api/products/${id}/reconcile`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+    });
+    const json = (await res.json()) as {
+      success: boolean;
+      error?: string;
+      data?: {
+        status: string;
+        diffs: Array<{ field: string; local: string; remote: string }>;
+        checkedAt: string;
+        shopifyProductId: string;
+      };
+    };
+    if (!json.success) {
+      return { error: json.error ?? "Reconcile check failed" };
+    }
+    return {
+      success: true,
+      status: (json.data?.status ?? "mismatch") as "in_sync" | "mismatch",
+      diffs: json.data?.diffs ?? [],
+      checkedAt: json.data?.checkedAt ?? "",
+      shopifyProductId: json.data?.shopifyProductId ?? "",
+    };
+  } catch {
+    return { error: "API unavailable — is the server running?" };
+  }
+}
+
 // ── Creatives ─────────────────────────────────────────────────────────────────
 
 export async function createCreativeAction(

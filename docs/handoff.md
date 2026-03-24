@@ -1,7 +1,7 @@
 # Current State
 
 ## Current phase
-Phase 18 complete
+Phase 19 complete
 
 ## Owner
 Claude Code + Codex
@@ -232,11 +232,26 @@ b9c64e8 (Phase 15 code) — Phase 16 was live Shopify verification and did not r
   - resync on linked product with bad token → 502, `shopifyProductId` unchanged, drift preserved ✓
   - `product-resync` failed workflow run recorded in history ✓
 
+### Phase 19
+- `getShopifyProduct(config, shopifyProductId)` GET helper added to `shopify-client.ts`; `ShopifyRemoteProduct` interface exported
+- New `reconcile-service.ts`: `reconcileProduct(db, productId, shopifyConfig)` — pure read (no DB write, no audit, no WorkflowRun); loads local product, asserts `shopifyProductId` exists (`ReconcileGateError` if not), fetches Shopify remote state via GET, compares `title` and `price` (2dp normalized); returns `ReconcileResult { status: "in_sync" | "mismatch", diffs[], checkedAt, remote snapshot }`
+- `GET /api/products/:id/reconcile` added — 503/404/422/502 error map, thin handler
+- `checkReconciliationAction` server action added — GET fetch, typed `CheckReconcileResult` union
+- `ProductPublishButton` updated for published products: "Check Shopify" button below Sync; separate `isReconciling` state; inline result:
+  - `in_sync` → dim green "✓ in sync with Shopify" (auto-clears 8s)
+  - `mismatch` → orange "⚠ mismatch" chip + per-field diff rows (field: remote value)
+  - error → dim red "remote check failed"
+- Live verification against `skybridgecx.myshopify.com`:
+  - title mismatch detected: local `"SHOPIFY-LIVE-001"` vs remote `"Shopify Live Test Product"`
+  - price in sync: both `$29.99`
+  - `checkedAt`, `remote` snapshot, and `diffs[]` all correctly populated
+- Failure safety verified: 422 for unlinked product; 502 for Shopify auth failure; product record untouched in all cases
+
 ## Next exact task
-Phase 19 candidates:
+Phase 20 candidates:
 - Wire Dashboard Margin Alerts stat card to real low-margin product count
 - Richer audit log UI view (timeline or drill-down per entity)
-- Verify live resync clears drift with real Shopify credentials
+- Live resync to clear title drift detected in Phase 19 reconcile check
 
 Do not implement yet:
 - AI/OpenAI

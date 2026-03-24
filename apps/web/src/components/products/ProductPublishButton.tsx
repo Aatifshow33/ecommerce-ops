@@ -1,7 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { publishProductAction, resyncProductAction } from "../../lib/actions";
+import {
+  publishProductAction,
+  resyncProductAction,
+  checkReconciliationAction,
+  type CheckReconcileResult,
+} from "../../lib/actions";
 import type { LastPublishRun } from "../../lib/api";
 
 interface Props {
@@ -35,6 +40,8 @@ export function ProductPublishButton({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [successLabel, setSuccessLabel] = useState<string | null>(null);
+  const [isReconciling, setIsReconciling] = useState(false);
+  const [reconcileResult, setReconcileResult] = useState<CheckReconcileResult | null>(null);
 
   // ── Blocked: non-active product ───────────────────────────────────────────
   if (productStatus !== "active") {
@@ -72,6 +79,7 @@ export function ProductPublishButton({
   function handleResync() {
     setError(null);
     setSuccessLabel(null);
+    setReconcileResult(null);
     startTransition(async () => {
       const result = await resyncProductAction(productId);
       if ("error" in result) {
@@ -82,6 +90,19 @@ export function ProductPublishButton({
         setTimeout(() => setSuccessLabel(null), 3000);
       }
     });
+  }
+
+  async function handleCheck() {
+    setReconcileResult(null);
+    setError(null);
+    setIsReconciling(true);
+    const result = await checkReconciliationAction(productId);
+    setIsReconciling(false);
+    setReconcileResult(result);
+    // Auto-clear in_sync result after 8s; keep mismatches visible
+    if ("success" in result && result.status === "in_sync") {
+      setTimeout(() => setReconcileResult(null), 8000);
+    }
   }
 
   // ── Published: has Shopify ID ─────────────────────────────────────────────
@@ -124,11 +145,37 @@ export function ProductPublishButton({
         )}
         <button
           onClick={handleResync}
-          disabled={isPending}
+          disabled={isPending || isReconciling}
           className={syncBtnClass}
         >
           {isPending ? "Syncing…" : "Sync to Shopify"}
         </button>
+        <button
+          onClick={handleCheck}
+          disabled={isPending || isReconciling}
+          className="text-[10px] text-[#555a75] hover:text-[#8b8fa8] disabled:opacity-40"
+        >
+          {isReconciling ? "Checking…" : "Check Shopify"}
+        </button>
+        {/* Reconcile result */}
+        {reconcileResult && "success" in reconcileResult && reconcileResult.status === "in_sync" && (
+          <span className="text-[9px] text-green-500/70">✓ in sync with Shopify</span>
+        )}
+        {reconcileResult && "success" in reconcileResult && reconcileResult.status === "mismatch" && (
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[9px] font-medium text-orange-400">⚠ mismatch</span>
+            {reconcileResult.diffs.map((d) => (
+              <span key={d.field} className="text-[9px] text-[#8b8fa8]" title={`Local: ${d.local} · Shopify: ${d.remote}`}>
+                {d.field}: <span className="text-orange-400/80">{d.remote}</span>
+              </span>
+            ))}
+          </div>
+        )}
+        {reconcileResult && "error" in reconcileResult && (
+          <span className="text-[9px] text-red-400/60" title={reconcileResult.error}>
+            remote check failed
+          </span>
+        )}
         {successLabel && (
           <span className="text-[10px] text-green-400">{successLabel}</span>
         )}
