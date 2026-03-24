@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getSuppliers } from "../../lib/api";
 import { CreateSupplierForm } from "../../components/suppliers/CreateSupplierForm";
 import { SupplierVerificationSelect } from "../../components/suppliers/SupplierVerificationSelect";
@@ -40,7 +41,8 @@ export default async function SuppliersPage() {
                 <th className="pb-3 pr-6 font-medium">Verification</th>
                 <th className="pb-3 pr-6 font-medium">Sample</th>
                 <th className="pb-3 pr-6 font-medium">Unit Cost</th>
-                <th className="pb-3 font-medium">MOQ</th>
+                <th className="pb-3 pr-6 font-medium">MOQ</th>
+                <th className="pb-3 font-medium">Log</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#2a2d3e]">
@@ -71,8 +73,17 @@ export default async function SuppliersPage() {
                   <td className="py-3 pr-6 text-xs font-mono">
                     {s.unitCost !== null ? `$${Number(s.unitCost).toFixed(2)}` : "—"}
                   </td>
-                  <td className="py-3 text-xs font-mono">
+                  <td className="py-3 pr-6 text-xs font-mono">
                     {s.moq !== null ? s.moq.toLocaleString() : "—"}
+                  </td>
+                  <td className="py-3">
+                    <Link
+                      href={`/audit-logs?entityType=supplier&entityId=${s.id}`}
+                      className="text-[10px] text-[#555a75] hover:text-indigo-400"
+                      title={`View audit history for ${s.supplierName}`}
+                    >
+                      history
+                    </Link>
                   </td>
                 </tr>
               ))}

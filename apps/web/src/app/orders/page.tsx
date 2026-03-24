@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getOrders } from "../../lib/api";
 import { OrderFulfillmentSelect } from "../../components/orders/OrderFulfillmentSelect";
 import { OrderRiskSelect } from "../../components/orders/OrderRiskSelect";
@@ -44,7 +45,8 @@ export default async function OrdersPage() {
                 <th className="pb-3 pr-6 font-medium">Fulfillment</th>
                 <th className="pb-3 pr-6 font-medium">Risk</th>
                 <th className="pb-3 pr-6 font-medium">Total</th>
-                <th className="pb-3 font-medium">Placed</th>
+                <th className="pb-3 pr-6 font-medium">Placed</th>
+                <th className="pb-3 font-medium">Log</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#2a2d3e]">
@@ -74,12 +76,21 @@ export default async function OrdersPage() {
                   <td className="py-3 pr-6 text-xs font-mono">
                     ${Number(o.total).toFixed(2)}
                   </td>
-                  <td className="py-3 text-xs text-[#8b8fa8]">
+                  <td className="py-3 pr-6 text-xs text-[#8b8fa8]">
                     {new Date(o.placedAt).toLocaleDateString("en-US", {
                       month: "short",
                       day: "numeric",
                       year: "numeric",
                     })}
+                  </td>
+                  <td className="py-3">
+                    <Link
+                      href={`/audit-logs?entityType=order&entityId=${o.id}`}
+                      className="text-[10px] text-[#555a75] hover:text-indigo-400"
+                      title={`View audit history for order #${o.orderNumber}`}
+                    >
+                      history
+                    </Link>
                   </td>
                 </tr>
               ))}

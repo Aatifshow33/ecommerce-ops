@@ -297,10 +297,17 @@ b9c64e8 (Phase 15 code) — Phase 16 was live Shopify verification and did not r
 - Verified: `?entityType=product&entityId=98dc73d6…` → 11 entries, all entityType=product ✓
 - typecheck clean (exactOptionalPropertyTypes guard applied), build clean
 
+### Phase 24
+- "history" drill-down links added to orders, candidates, and suppliers pages
+- Each row links to `/audit-logs?entityType=<type>&entityId=<id>` using the exact entityType strings written by each service: `"order"`, `"product_candidate"`, `"supplier"`
+- Consistent with products page pattern from Phase 23
+- All three pages: added `import Link`, added "Log" column header, added history cell per row
+- typecheck clean, build clean — candidates/orders/suppliers all appear as dynamic routes in build output
+
 ## Next exact task
-Phase 24 candidates:
-- Live resync SHOPIFY-LIVE-001 to clear the known title mismatch (operational verification)
-- Orders page: "history" link drill-down to audit log per order
+Phase 25 candidates:
+- Live resync SHOPIFY-LIVE-001 to clear the known title mismatch (operational verification + proof)
+- Support page: "history" link drill-down per ticket
 
 Do not implement yet:
 - AI/OpenAI
