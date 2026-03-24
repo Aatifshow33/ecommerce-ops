@@ -317,11 +317,21 @@ b9c64e8 (Phase 15 code) — Phase 16 was live Shopify verification and did not r
 - Uses existing WorkflowRunFilterSchema `status` param — no new API needed
 - typecheck clean, build clean
 
+### Phase 27
+- Dashboard Workflow Runs card: `fetchCount` for `status=running` added; sub-label now composes both signals — "N failed · M running", "N failed", "M running", or "all time" — whichever are non-zero
+- `getWorkflowRuns()` in `api.ts` extended to accept `{ workflowName?, status? }` filter params
+- Workflow runs page accepts `searchParams` (`workflowName`, `status`); passes through to `getWorkflowRuns()`
+- Active filter banner: shows active workflowName + status with color-coded label + "clear ×" link; Shopify publish summary only shown on unfiltered view
+- Workflow name cells are clickable links → `/workflow-runs?workflowName=<name>` (filter by that workflow)
+- Status cells are clickable links → `/workflow-runs?status=<status>` (filter by that status)
+- product-resync runs now also styled indigo alongside product-publish
+- typecheck clean, build clean
+
 ## Next exact task
-Phase 27 candidates:
-- Live resync SHOPIFY-LIVE-001 to clear known title mismatch (operational — start API, run curl)
-- Dashboard: show "N running" sub-label on Workflow Runs card when any runs are in-progress
-- Workflow runs page: filter by workflowName from a dropdown or query param
+Phase 28 candidates:
+- Live resync SHOPIFY-LIVE-001 to clear known title mismatch (start API, curl resync endpoint, verify)
+- Workflow runs page: show link to audit log entries for the same triggerRef
+- Orders page: surface financial status color for more statuses
 
 Do not implement yet:
 - AI/OpenAI

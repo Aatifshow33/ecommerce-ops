@@ -23,13 +23,15 @@ function StatCard({
 }
 
 export default async function DashboardPage() {
-  const [totalOrders, openTickets, workflowRuns, marginAlerts, failedRuns] = await Promise.all([
-    fetchCount("/api/orders"),
-    fetchCount("/api/tickets", { resolvedOnly: "false" }),
-    fetchCount("/api/workflows/runs"),
-    fetchCount("/api/products", { lowMarginOnly: "true" }),
-    fetchCount("/api/workflows/runs", { status: "failed" }),
-  ]);
+  const [totalOrders, openTickets, workflowRuns, marginAlerts, failedRuns, runningRuns] =
+    await Promise.all([
+      fetchCount("/api/orders"),
+      fetchCount("/api/tickets", { resolvedOnly: "false" }),
+      fetchCount("/api/workflows/runs"),
+      fetchCount("/api/products", { lowMarginOnly: "true" }),
+      fetchCount("/api/workflows/runs", { status: "failed" }),
+      fetchCount("/api/workflows/runs", { status: "running" }),
+    ]);
 
   const fmt = (n: number | null) => (n !== null ? String(n) : "—");
 
@@ -59,9 +61,12 @@ export default async function DashboardPage() {
           sub={
             workflowRuns === null
               ? "API unavailable"
-              : failedRuns !== null && failedRuns > 0
-              ? `${failedRuns} failed`
-              : "all time"
+              : [
+                  failedRuns && failedRuns > 0 ? `${failedRuns} failed` : null,
+                  runningRuns && runningRuns > 0 ? `${runningRuns} running` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "all time"
           }
         />
         <StatCard

@@ -165,9 +165,14 @@ export interface WorkflowRunSummary {
   createdAt: string;
 }
 
-export async function getWorkflowRuns(limit = 30) {
+export async function getWorkflowRuns(
+  limit = 30,
+  params?: { workflowName?: string; status?: string }
+) {
   return fetchList<WorkflowRunSummary>("/api/workflows/runs", {
     limit: String(limit),
+    ...(params?.workflowName && { workflowName: params.workflowName }),
+    ...(params?.status && { status: params.status }),
   });
 }
 

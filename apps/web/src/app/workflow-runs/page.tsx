@@ -1,11 +1,12 @@
+import Link from "next/link";
 import { getWorkflowRuns } from "../../lib/api";
 
 export const dynamic = "force-dynamic";
 
 const STATUS_COLORS: Record<string, string> = {
-  running: "text-blue-400",
+  running:   "text-blue-400",
   completed: "text-green-400",
-  failed: "text-red-400",
+  failed:    "text-red-400",
   cancelled: "text-[#8b8fa8]",
 };
 
@@ -19,17 +20,27 @@ function formatDate(iso: string | null): string {
   });
 }
 
-export default async function WorkflowRunsPage() {
-  const result = await getWorkflowRuns(50);
+export default async function WorkflowRunsPage({
+  searchParams,
+}: {
+  searchParams: { workflowName?: string; status?: string };
+}) {
+  const { workflowName, status } = searchParams;
+  const isFiltered = Boolean(workflowName ?? status);
+
+  const result = await getWorkflowRuns(50, {
+    ...(workflowName && { workflowName }),
+    ...(status && { status }),
+  });
   const runs = result?.items ?? [];
   const total = result?.total ?? 0;
 
-  const running = runs.filter((r) => r.status === "running").length;
-  const failed = runs.filter((r) => r.status === "failed").length;
+  const running  = runs.filter((r) => r.status === "running").length;
+  const failed   = runs.filter((r) => r.status === "failed").length;
 
-  const publishRuns = runs.filter((r) => r.workflowName === "product-publish");
+  const publishRuns      = runs.filter((r) => r.workflowName === "product-publish");
   const publishCompleted = publishRuns.filter((r) => r.status === "completed").length;
-  const publishFailed = publishRuns.filter((r) => r.status === "failed").length;
+  const publishFailed    = publishRuns.filter((r) => r.status === "failed").length;
 
   return (
     <div className="p-8">
@@ -49,19 +60,41 @@ export default async function WorkflowRunsPage() {
             </span>
           )}
         </div>
-        {publishRuns.length > 0 && (
-          <div className="mt-1 flex items-center gap-2 text-xs text-[#8b8fa8]">
-            <span className="text-indigo-400">Shopify publish:</span>
-            {publishCompleted > 0 && (
-              <span className="text-green-400">{publishCompleted} succeeded</span>
+
+        {/* Active filter banner */}
+        {isFiltered ? (
+          <div className="mt-2 flex items-center gap-2 text-xs">
+            <span className="rounded bg-indigo-900/40 px-2 py-0.5 text-indigo-300">
+              filtered
+            </span>
+            {workflowName && (
+              <span className="font-mono text-[#c9cdd9]">{workflowName}</span>
             )}
-            {publishCompleted > 0 && publishFailed > 0 && (
-              <span>·</span>
+            {status && (
+              <span className={STATUS_COLORS[status] ?? "text-[#8b8fa8]"}>
+                {status}
+              </span>
             )}
-            {publishFailed > 0 && (
-              <span className="text-red-400">{publishFailed} failed</span>
-            )}
+            <Link
+              href="/workflow-runs"
+              className="ml-1 text-[#555a75] hover:text-[#8b8fa8]"
+            >
+              clear ×
+            </Link>
           </div>
+        ) : (
+          publishRuns.length > 0 && (
+            <div className="mt-1 flex items-center gap-2 text-xs text-[#8b8fa8]">
+              <span className="text-indigo-400">Shopify publish:</span>
+              {publishCompleted > 0 && (
+                <span className="text-green-400">{publishCompleted} succeeded</span>
+              )}
+              {publishCompleted > 0 && publishFailed > 0 && <span>·</span>}
+              {publishFailed > 0 && (
+                <span className="text-red-400">{publishFailed} failed</span>
+              )}
+            </div>
+          )
         )}
       </div>
 
@@ -69,6 +102,8 @@ export default async function WorkflowRunsPage() {
         <p className="text-sm text-[#8b8fa8]">
           {result === null
             ? "API unavailable — start the API server."
+            : isFiltered
+            ? "No workflow runs match this filter."
             : "No workflow runs yet."}
         </p>
       ) : (
@@ -87,40 +122,54 @@ export default async function WorkflowRunsPage() {
             </thead>
             <tbody className="divide-y divide-[#2a2d3e]">
               {runs.map((r) => {
-                const isPublish = r.workflowName === "product-publish";
+                const isPublish =
+                  r.workflowName === "product-publish" ||
+                  r.workflowName === "product-resync";
                 return (
-                <tr key={r.id} className="text-[#c9cdd9]">
-                  <td className="py-3 pr-6 font-mono text-xs">
-                    <span className={isPublish ? "text-indigo-400" : "text-white"}>
-                      {r.workflowName}
-                    </span>
-                  </td>
-                  <td className="py-3 pr-6 text-xs capitalize">{r.triggerType}</td>
-                  <td className="py-3 pr-6 text-xs text-[#8b8fa8] max-w-[160px]">
-                    {r.triggerRef ? (
-                      <span className="flex flex-col">
-                        {isPublish && (
-                          <span className="text-[9px] text-indigo-400/70">product</span>
-                        )}
-                        <span className="font-mono truncate">{r.triggerRef}</span>
-                      </span>
-                    ) : "—"}
-                  </td>
-                  <td
-                    className={`py-3 pr-6 text-xs font-medium capitalize ${STATUS_COLORS[r.status] ?? "text-[#8b8fa8]"}`}
-                  >
-                    {r.status}
-                  </td>
-                  <td className="py-3 pr-6 text-xs text-[#8b8fa8]">
-                    {formatDate(r.startedAt ?? r.createdAt)}
-                  </td>
-                  <td className="py-3 pr-6 text-xs text-[#8b8fa8]">
-                    {formatDate(r.completedAt)}
-                  </td>
-                  <td className="py-3 text-xs text-red-400 max-w-xs truncate">
-                    {r.errorMessage ?? "—"}
-                  </td>
-                </tr>
+                  <tr key={r.id} className="text-[#c9cdd9]">
+                    <td className="py-3 pr-6 font-mono text-xs">
+                      {/* Workflow name is a filter link */}
+                      <Link
+                        href={`/workflow-runs?workflowName=${encodeURIComponent(r.workflowName)}`}
+                        className={`hover:underline ${isPublish ? "text-indigo-400" : "text-white"}`}
+                      >
+                        {r.workflowName}
+                      </Link>
+                    </td>
+                    <td className="py-3 pr-6 text-xs capitalize">{r.triggerType}</td>
+                    <td className="py-3 pr-6 text-xs text-[#8b8fa8] max-w-[160px]">
+                      {r.triggerRef ? (
+                        <span className="flex flex-col">
+                          {isPublish && (
+                            <span className="text-[9px] text-indigo-400/70">product</span>
+                          )}
+                          <span className="font-mono truncate">{r.triggerRef}</span>
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td
+                      className={`py-3 pr-6 text-xs font-medium capitalize ${STATUS_COLORS[r.status] ?? "text-[#8b8fa8]"}`}
+                    >
+                      {/* Status is a filter link */}
+                      <Link
+                        href={`/workflow-runs?status=${r.status}`}
+                        className="hover:underline"
+                      >
+                        {r.status}
+                      </Link>
+                    </td>
+                    <td className="py-3 pr-6 text-xs text-[#8b8fa8]">
+                      {formatDate(r.startedAt ?? r.createdAt)}
+                    </td>
+                    <td className="py-3 pr-6 text-xs text-[#8b8fa8]">
+                      {formatDate(r.completedAt)}
+                    </td>
+                    <td className="py-3 text-xs text-red-400 max-w-xs truncate">
+                      {r.errorMessage ?? "—"}
+                    </td>
+                  </tr>
                 );
               })}
             </tbody>
