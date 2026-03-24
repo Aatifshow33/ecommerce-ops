@@ -28,7 +28,6 @@ export const CreateProductSchema = z.object({
   // Optional / nullable fields — omittable from request body
   candidateId: z.string().uuid().nullable().optional(),
   supplierId: z.string().uuid().nullable().optional(),
-  shopifyProductId: z.string().nullable().optional(),
   offerName: z.string().nullable().optional(),
   category: z.string().nullable().optional(),
   weightGrams: z.number().int().nonnegative().nullable().optional(),

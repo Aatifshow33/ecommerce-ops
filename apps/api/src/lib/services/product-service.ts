@@ -52,7 +52,6 @@ export async function createProduct(
     data: {
       candidateId: data.candidateId ?? null,
       supplierId: data.supplierId ?? null,
-      shopifyProductId: data.shopifyProductId ?? null,
       sku: data.sku,
       title: data.title,
       offerName: data.offerName ?? null,
@@ -135,8 +134,6 @@ export async function updateProduct(
 
   if (data.candidateId !== undefined)    patch.candidateId = data.candidateId ?? null;
   if (data.supplierId !== undefined)     patch.supplierId = data.supplierId ?? null;
-  if (data.shopifyProductId !== undefined)
-    patch.shopifyProductId = data.shopifyProductId ?? null;
   if (data.sku !== undefined)            patch.sku = data.sku;
   if (data.title !== undefined)          patch.title = data.title;
   if (data.offerName !== undefined)      patch.offerName = data.offerName ?? null;
