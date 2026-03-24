@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { publishProductAction } from "../../lib/actions";
+import { publishProductAction, resyncProductAction } from "../../lib/actions";
 import type { LastPublishRun } from "../../lib/api";
 
 interface Props {
@@ -63,7 +63,22 @@ export function ProductPublishButton({
         setError(result.error);
         setTimeout(() => setError(null), 4000);
       } else {
-        setSuccessLabel(result.created ? "Published!" : "Synced!");
+        setSuccessLabel("Published!");
+        setTimeout(() => setSuccessLabel(null), 3000);
+      }
+    });
+  }
+
+  function handleResync() {
+    setError(null);
+    setSuccessLabel(null);
+    startTransition(async () => {
+      const result = await resyncProductAction(productId);
+      if ("error" in result) {
+        setError(result.error);
+        setTimeout(() => setError(null), 4000);
+      } else {
+        setSuccessLabel("Synced!");
         setTimeout(() => setSuccessLabel(null), 3000);
       }
     });
@@ -108,7 +123,7 @@ export function ProductPublishButton({
           </span>
         )}
         <button
-          onClick={handlePublish}
+          onClick={handleResync}
           disabled={isPending}
           className={syncBtnClass}
         >

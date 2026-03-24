@@ -13,6 +13,7 @@ import {
 } from "../../lib/services/product-service.js";
 import {
   publishProduct,
+  resyncProduct,
   PublishGateError,
   ShopifyApiError,
   ShopifyCredentialsMissingError,
@@ -58,9 +59,13 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
     // Attach the most-recent product-publish WorkflowRun to each product.
     // Single batch query — not N+1.
     const productIds = items.map((p) => p.id);
+    // Include product-resync runs so a successful resync also clears shopifyDrifted.
     const publishRuns = productIds.length > 0
       ? await fastify.db.workflowRun.findMany({
-          where: { workflowName: "product-publish", triggerRef: { in: productIds } },
+          where: {
+            workflowName: { in: ["product-publish", "product-resync"] },
+            triggerRef: { in: productIds },
+          },
           orderBy: { createdAt: "desc" },
           select: { triggerRef: true, status: true, completedAt: true, errorMessage: true, createdAt: true },
         })
@@ -228,6 +233,69 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
           );
         }
         throw e; // bubble to global error handler
+      }
+    }
+  );
+
+  // POST /api/products/:id/resync
+  // Resync an already-published product to Shopify using current local data.
+  // Gate: product must already have shopifyProductId, be status=active, have a price.
+  // On success: updates shopifyVariantId if it changed; audit + workflow recorded.
+  // On failure: product record is left unchanged; shopifyProductId is preserved.
+  fastify.post<{ Params: { id: string } }>(
+    "/:id/resync",
+    async (request, reply) => {
+      // Validate credentials before any DB work
+      let shopifyConfig;
+      try {
+        shopifyConfig = requireShopifyConfig(
+          fastify.config.SHOPIFY_STORE_DOMAIN,
+          fastify.config.SHOPIFY_ACCESS_TOKEN
+        );
+      } catch (e) {
+        if (e instanceof ShopifyCredentialsMissingError) {
+          return reply.status(503).send(
+            err("Shopify credentials are not configured", {
+              hint: "Set SHOPIFY_STORE_DOMAIN and SHOPIFY_ACCESS_TOKEN environment variables.",
+            })
+          );
+        }
+        throw e;
+      }
+
+      try {
+        const result = await resyncProduct(
+          fastify.db,
+          request.params.id,
+          shopifyConfig
+        );
+
+        return reply.status(200).send(
+          ok({
+            product: result.product,
+            shopifyProductId: result.shopifyProductId,
+            shopifyVariantId: result.shopifyVariantId,
+          })
+        );
+      } catch (e) {
+        if ((e as { notFound?: boolean }).notFound) {
+          return reply.status(404).send(err("Product not found"));
+        }
+        if (e instanceof PublishGateError) {
+          return reply.status(422).send(err(e.reason));
+        }
+        if (e instanceof ShopifyApiError) {
+          fastify.log.error(
+            { shopifyStatus: e.status, shopifyErrors: e.shopifyErrors, productId: request.params.id },
+            "Shopify API error during resync"
+          );
+          return reply.status(502).send(
+            err("Shopify API error — resync failed", {
+              shopifyStatus: e.status,
+            })
+          );
+        }
+        throw e;
       }
     }
   );

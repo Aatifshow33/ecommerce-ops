@@ -1,7 +1,7 @@
 # Current State
 
 ## Current phase
-Phase 17 complete
+Phase 18 complete
 
 ## Owner
 Claude Code + Codex
@@ -215,11 +215,28 @@ b9c64e8 (Phase 15 code) — Phase 16 was live Shopify verification and did not r
 - Drift + failure safety confirmed: failed publish preserves `shopifyProductId`, drift state, and last-run status unchanged
 - Drift detection verified: editing a published product flips `shopifyDrifted=true`; failed publish does not clear drift
 
+### Phase 18
+- `resyncProduct` service added to `publish-service.ts`:
+  - gate: `assertResyncReady` — requires `shopifyProductId != null` (422 if not linked), `status === "active"`, `targetPrice != null`
+  - calls `updateShopifyProduct` only — never create; `shopifyProductId` cannot change in a resync
+  - workflow name `"product-resync"` (distinct from `"product-publish"` in history)
+  - audit ref `"shopify-resync"` for both attempt and outcome
+  - `completeRun` called after Shopify success — sets `completedAt > product.updatedAt`, clearing drift naturally without a redundant product record touch
+  - failed resync: product unchanged, `shopifyProductId` preserved, workflow remains visible
+- `POST /api/products/:id/resync` route added — same credential check + error mapping as publish, thin handler
+- Drift detection batch query expanded to include both `"product-publish"` and `"product-resync"` runs — successful resyncs now clear `shopifyDrifted`
+- `resyncProductAction` added to `actions.ts` — calls `/resync`, returns `ResyncResult`, revalidates `/products`
+- `ProductPublishButton` split into `handlePublish` (→ `publishProductAction`) and `handleResync` (→ `resyncProductAction`) — explicit, no shared handler for different flows
+- Failure safety verified:
+  - resync on unlinked product → 422 ✓
+  - resync on linked product with bad token → 502, `shopifyProductId` unchanged, drift preserved ✓
+  - `product-resync` failed workflow run recorded in history ✓
+
 ## Next exact task
-Phase 18 candidates:
+Phase 19 candidates:
 - Wire Dashboard Margin Alerts stat card to real low-margin product count
 - Richer audit log UI view (timeline or drill-down per entity)
-- Background resync eligibility surfacing on the workflow-runs page
+- Verify live resync clears drift with real Shopify credentials
 
 Do not implement yet:
 - AI/OpenAI

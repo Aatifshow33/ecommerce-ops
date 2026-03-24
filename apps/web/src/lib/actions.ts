@@ -167,6 +167,34 @@ export async function publishProductAction(id: string): Promise<PublishResult> {
   }
 }
 
+export type ResyncResult =
+  | { success: true; shopifyProductId: string }
+  | { error: string };
+
+export async function resyncProductAction(id: string): Promise<ResyncResult> {
+  try {
+    const res = await fetch(`${API_URL}/api/products/${id}/resync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    });
+    const json = (await res.json()) as {
+      success: boolean;
+      error?: string;
+      data?: { shopifyProductId?: string };
+    };
+    if (!json.success) {
+      return { error: json.error ?? "Resync failed" };
+    }
+    revalidatePath("/products");
+    return {
+      success: true,
+      shopifyProductId: json.data?.shopifyProductId ?? "",
+    };
+  } catch {
+    return { error: "API unavailable — is the server running?" };
+  }
+}
+
 // ── Creatives ─────────────────────────────────────────────────────────────────
 
 export async function createCreativeAction(

@@ -43,6 +43,30 @@ export class PublishGateError extends Error {
 // Re-export so route handlers only need to import from this module
 export { ShopifyApiError, ShopifyCredentialsMissingError };
 
+// ── Resync gate ───────────────────────────────────────────────────────────────
+
+/**
+ * Validate that an already-published product is eligible for resync.
+ * Distinct from assertPublishReady: the product MUST already be Shopify-linked.
+ */
+function assertResyncReady(product: Product): void {
+  if (!product.shopifyProductId) {
+    throw new PublishGateError(
+      "Product is not linked to Shopify — use the publish flow for the first publish."
+    );
+  }
+  if (product.status !== "active") {
+    throw new PublishGateError(
+      `Product status is "${product.status}" — only active products can be synced to Shopify.`
+    );
+  }
+  if (product.targetPrice == null) {
+    throw new PublishGateError(
+      "Product has no targetPrice — set a price before syncing to Shopify."
+    );
+  }
+}
+
 // ── Approval gate ─────────────────────────────────────────────────────────────
 
 /**
@@ -189,6 +213,124 @@ export async function publishProduct(
 
     await failRun(db, run.id, errorMessage);
 
+    throw e;
+  }
+}
+
+// ── Resync service ────────────────────────────────────────────────────────────
+
+export interface ResyncProductResult {
+  product: Product;
+  shopifyProductId: string;
+  shopifyVariantId: string | null;
+}
+
+/**
+ * Resync an already-published product to Shopify using current local data.
+ *
+ * Distinct from publishProduct:
+ *   - Requires shopifyProductId to already be set (explicit gate).
+ *   - Always calls updateShopifyProduct — never create.
+ *   - Does NOT modify product.shopifyProductId (it cannot change).
+ *   - WorkflowRun name is "product-resync" for clear history separation.
+ *   - completedAt (set after Shopify success) is later than product.updatedAt,
+ *     so shopifyDrifted clears naturally on the next products fetch.
+ *
+ * Safety: product record is NOT modified on any failure path.
+ */
+export async function resyncProduct(
+  db: PrismaClient,
+  productId: string,
+  shopifyConfig: ShopifyClientConfig
+): Promise<ResyncProductResult> {
+  // ── 1. Load product ────────────────────────────────────────────────────────
+  const product = await db.product.findUnique({ where: { id: productId } });
+  if (!product) return Promise.reject(Object.assign(new Error("Product not found"), { notFound: true }));
+
+  // ── 2. Resync gate ─────────────────────────────────────────────────────────
+  assertResyncReady(product);
+
+  // ── 3. WorkflowRun ─────────────────────────────────────────────────────────
+  const run = await createRun(db, "product-resync", "manual", productId);
+
+  // ── 4. Audit: attempt ─────────────────────────────────────────────────────
+  await writeAudit({
+    db,
+    entityType: "product",
+    entityId: product.id,
+    action: "update",
+    actorType: "system",
+    actorRef: "shopify-resync",
+    before: { shopifyProductId: product.shopifyProductId },
+    after: { resyncAttempt: true },
+  });
+
+  const payload = {
+    title: product.title,
+    sku: product.sku,
+    price: String(product.targetPrice),
+    body_html: null,
+    vendor: null,
+    product_type: product.category ?? null,
+  };
+
+  try {
+    // ── 5. Shopify update ─────────────────────────────────────────────────────
+    const result = await updateShopifyProduct(
+      shopifyConfig,
+      product.shopifyProductId!,
+      payload
+    );
+
+    // Persist shopifyVariantId update if it changed — non-fatal if no variant row.
+    if (result.shopifyVariantId) {
+      await db.productVariant.updateMany({
+        where: { productId: product.id, sku: product.sku },
+        data: { shopifyVariantId: result.shopifyVariantId },
+      });
+    }
+
+    // ── 6a. Success ───────────────────────────────────────────────────────────
+    await writeAudit({
+      db,
+      entityType: "product",
+      entityId: product.id,
+      action: "update",
+      actorType: "system",
+      actorRef: "shopify-resync",
+      before: { shopifyProductId: product.shopifyProductId },
+      after: {
+        shopifyProductId: result.shopifyProductId,
+        shopifyVariantId: result.shopifyVariantId,
+        resyncSuccess: true,
+      },
+    });
+
+    // completeRun sets completedAt *after* product.updatedAt, so shopifyDrifted
+    // clears on the next products fetch without needing a product record touch.
+    await completeRun(db, run.id);
+
+    return {
+      product,
+      shopifyProductId: result.shopifyProductId,
+      shopifyVariantId: result.shopifyVariantId,
+    };
+  } catch (e) {
+    // ── 6b. Failure: product unchanged, log, rethrow ──────────────────────────
+    const errorMessage = e instanceof Error ? e.message : String(e);
+
+    await writeAudit({
+      db,
+      entityType: "product",
+      entityId: product.id,
+      action: "update",
+      actorType: "system",
+      actorRef: "shopify-resync",
+      before: { shopifyProductId: product.shopifyProductId },
+      after: { resyncFailure: true, error: errorMessage },
+    });
+
+    await failRun(db, run.id, errorMessage);
     throw e;
   }
 }
