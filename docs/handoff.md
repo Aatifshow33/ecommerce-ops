@@ -265,11 +265,19 @@ b9c64e8 (Phase 15 code) — Phase 16 was live Shopify verification and did not r
 - Live verified: title `"SHOPIFY-LIVE-001"` (local) vs `"Shopify Live Test Product"` (remote) → `status: mismatch`, `recommendedAction: inspect`; price/sku/product_type all match — no false positives
 - Gate path: 422 for unlinked product ✓; remote fetch failure path unchanged ✓
 
+### Phase 21
+- `ProductFilterSchema` in shared contracts extended with `lowMarginOnly: z.coerce.boolean().optional()`
+- `GET /api/products?lowMarginOnly=true` now filters by `grossMarginTarget IS NULL OR grossMarginTarget < 0.3`
+- `LOW_MARGIN_THRESHOLD = 0.3` defined as a named constant at the top of the products route (consistent with products page threshold)
+- Dashboard `page.tsx` Margin Alerts card wired to `fetchCount("/api/products", { lowMarginOnly: "true" })`
+- Card shows real count with sub-label "low or missing margin"; degrades to "—" / "API unavailable" if API is down
+- Verified: 2 of 3 products flagged (both have null grossMarginTarget) — correct, matches what the products page locally computes
+- typecheck clean, build clean
+
 ## Next exact task
-Phase 21 candidates:
-- Wire Dashboard Margin Alerts stat card to real low-margin product count
+Phase 22 candidates:
 - Richer audit log UI view (timeline or drill-down per entity)
-- Live resync to clear the known title mismatch on SHOPIFY-LIVE-001
+- Live resync to clear the known title mismatch on SHOPIFY-LIVE-001 (`shopify-client.ts` title normalization review)
 
 Do not implement yet:
 - AI/OpenAI

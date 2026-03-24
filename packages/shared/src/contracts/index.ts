@@ -58,6 +58,8 @@ export const ProductFilterSchema = z.object({
   status: z.string().optional(),
   category: z.string().optional(),
   supplierId: z.string().uuid().optional(),
+  /** When true, return only products where grossMarginTarget is null or below threshold */
+  lowMarginOnly: z.coerce.boolean().optional(),
 });
 
 export type ProductFilter = z.infer<typeof ProductFilterSchema>;

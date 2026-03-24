@@ -24,6 +24,9 @@ import {
 } from "../../lib/services/reconcile-service.js";
 import { requireShopifyConfig } from "../../lib/services/shopify-client.js";
 
+/** Products with grossMarginTarget below this threshold are flagged as low-margin. */
+const LOW_MARGIN_THRESHOLD = 0.3;
+
 const productsRoute: FastifyPluginAsync = async (fastify) => {
   // GET /api/products
   fastify.get("/", async (request, reply) => {
@@ -34,7 +37,7 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
       return reply.status(400).send(err("Invalid query parameters", parsed.error.issues));
     }
 
-    const { page, limit, status, category, supplierId } = parsed.data;
+    const { page, limit, status, category, supplierId, lowMarginOnly } = parsed.data;
     const skip = (page - 1) * limit;
 
     const where: Prisma.ProductWhereInput = {
@@ -43,6 +46,13 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
       }),
       ...(category !== undefined && { category }),
       ...(supplierId !== undefined && { supplierId }),
+      // lowMarginOnly: match products with null grossMarginTarget or below threshold
+      ...(lowMarginOnly && {
+        OR: [
+          { grossMarginTarget: null },
+          { grossMarginTarget: { lt: LOW_MARGIN_THRESHOLD } },
+        ],
+      }),
     };
 
     const [items, total] = await Promise.all([
