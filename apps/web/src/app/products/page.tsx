@@ -101,6 +101,8 @@ export default async function ProductsPage() {
                       targetPrice={p.targetPrice}
                       shopifyProductId={p.shopifyProductId}
                       lastPublishRun={p.lastPublishRun}
+                      lastSuccessfulPublishAt={p.lastSuccessfulPublishAt}
+                      shopifyDrifted={p.shopifyDrifted}
                     />
                   </td>
                 </tr>

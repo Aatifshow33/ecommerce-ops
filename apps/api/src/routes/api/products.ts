@@ -66,18 +66,46 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
         })
       : [];
 
-    // Keep only the most recent run per product (results are already desc by createdAt)
+    // Keep the most recent run (any status) and the most recent *completed* run per product.
+    // Results are already ordered desc by createdAt so the first match per product is the latest.
     const lastPublishRunByProduct: Record<string, typeof publishRuns[number]> = {};
+    const lastSuccessAtByProduct: Record<string, Date> = {};
+
     for (const run of publishRuns) {
-      if (run.triggerRef && !lastPublishRunByProduct[run.triggerRef]) {
+      if (!run.triggerRef) continue;
+      if (!lastPublishRunByProduct[run.triggerRef]) {
         lastPublishRunByProduct[run.triggerRef] = run;
+      }
+      if (
+        run.status === "completed" &&
+        run.completedAt &&
+        !lastSuccessAtByProduct[run.triggerRef]
+      ) {
+        lastSuccessAtByProduct[run.triggerRef] = run.completedAt;
       }
     }
 
-    const enrichedItems = items.map((p) => ({
-      ...p,
-      lastPublishRun: lastPublishRunByProduct[p.id] ?? null,
-    }));
+    const enrichedItems = items.map((p) => {
+      const lastPublishRun = lastPublishRunByProduct[p.id] ?? null;
+      const lastSuccessAt = lastSuccessAtByProduct[p.id] ?? null;
+
+      // A published product is "drifted" if it has been modified locally after the
+      // last successful sync.  completedAt is written AFTER the product.update()
+      // inside publishProduct(), so right after a fresh publish updatedAt < completedAt.
+      // Any subsequent local edit pushes updatedAt past the old completedAt.
+      const shopifyDrifted = Boolean(
+        p.shopifyProductId &&
+          lastSuccessAt &&
+          new Date(p.updatedAt) > new Date(lastSuccessAt)
+      );
+
+      return {
+        ...p,
+        lastPublishRun,
+        lastSuccessfulPublishAt: lastSuccessAt ? lastSuccessAt.toISOString() : null,
+        shopifyDrifted,
+      };
+    });
 
     return reply.send(paginated(enrichedItems, total, page, limit));
   });

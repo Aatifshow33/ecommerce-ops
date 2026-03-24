@@ -1,7 +1,7 @@
 # Current State
 
 ## Current phase
-Phase 16 complete
+Phase 17 complete
 
 ## Owner
 Claude Code + Codex
@@ -203,17 +203,23 @@ b9c64e8 (Phase 15 code) — Phase 16 was live Shopify verification and did not r
 - Shopify client secret was exposed during manual setup/testing and should be rotated immediately; after rotation, mint a fresh access token and update root `.env`
 - Current access token is short-lived and operationally manual; no automated token refresh flow exists yet
 
+### Phase 17
+- `GET /api/products` now computes `shopifyDrifted` and `lastSuccessfulPublishAt` server-side
+- Drift detection: `product.updatedAt > lastSuccessAt (completedAt of most recent completed run)` — no false positives immediately post-publish because `completeRun()` is called after `db.product.update()`
+- `lastSuccessfulPublishAt` added separately from `lastPublishRun.completedAt` — gives the correct last-success date even when the most recent run is a failure
+- `ProductPublishButton` now shows four distinct states for published products:
+  - in sync: `published {date}` + muted sync link
+  - drifted: `out of sync` orange chip + real publish date + orange-bordered "Sync to Shopify"
+  - last sync failed: `last sync failed` note + orange-bordered button
+  - drifted + failed: all indicators (worst case — operator knows both that a resync is needed and that the last attempt failed)
+- Drift + failure safety confirmed: failed publish preserves `shopifyProductId`, drift state, and last-run status unchanged
+- Drift detection verified: editing a published product flips `shopifyDrifted=true`; failed publish does not clear drift
+
 ## Next exact task
-Phase 17 only:
-- harden Shopify reconciliation for already-published products
-- distinguish clearly between:
-  - published successfully
-  - changed locally since publish
-  - safe to resync
-  - sync failed
-- improve retry/resync clarity for operators
-- surface stronger post-publish history and reconciliation signals in the dashboard
-- keep the repo runnable
+Phase 18 candidates:
+- Wire Dashboard Margin Alerts stat card to real low-margin product count
+- Richer audit log UI view (timeline or drill-down per entity)
+- Background resync eligibility surfacing on the workflow-runs page
 
 Do not implement yet:
 - AI/OpenAI

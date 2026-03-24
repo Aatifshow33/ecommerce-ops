@@ -88,6 +88,10 @@ export interface ProductSummary {
   targetPrice: string | null;
   updatedAt: string;
   lastPublishRun: LastPublishRun | null;
+  /** completedAt of the most recent successful publish run */
+  lastSuccessfulPublishAt: string | null;
+  /** true when the product was modified locally after its last successful Shopify sync */
+  shopifyDrifted: boolean;
   supplier?: { supplierName: string } | null;
 }
 

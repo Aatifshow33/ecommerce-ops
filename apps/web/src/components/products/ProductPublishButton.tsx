@@ -10,6 +10,8 @@ interface Props {
   targetPrice: string | null;
   shopifyProductId: string | null;
   lastPublishRun: LastPublishRun | null;
+  lastSuccessfulPublishAt: string | null;
+  shopifyDrifted: boolean;
 }
 
 function formatDate(iso: string): string {
@@ -27,6 +29,8 @@ export function ProductPublishButton({
   targetPrice,
   shopifyProductId,
   lastPublishRun,
+  lastSuccessfulPublishAt,
+  shopifyDrifted,
 }: Props) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -67,28 +71,37 @@ export function ProductPublishButton({
 
   // ── Published: has Shopify ID ─────────────────────────────────────────────
   if (shopifyProductId) {
-    const lastSuccessAt =
-      lastPublishRun?.status === "completed" && lastPublishRun.completedAt
-        ? lastPublishRun.completedAt
-        : null;
     const lastRunFailed = lastPublishRun?.status === "failed";
+    // Sync button is prominent (orange border) when the operator should act
+    const needsAction = shopifyDrifted || lastRunFailed;
+    const syncBtnClass = needsAction
+      ? "rounded border border-orange-500/50 px-2 py-0.5 text-[10px] font-medium text-orange-400 hover:border-orange-400 hover:text-orange-300 disabled:opacity-50"
+      : "text-[10px] text-[#8b8fa8] hover:text-white disabled:opacity-50";
 
     return (
       <div className="flex flex-col items-start gap-0.5">
         <span className="rounded bg-green-900/40 px-1.5 py-0.5 font-mono text-[10px] text-green-400">
           {shopifyProductId}
         </span>
-        {lastSuccessAt && (
+        {lastSuccessfulPublishAt && (
           <span
             className="text-[9px] text-[#555a75]"
-            title={`Published to Shopify: ${formatDate(lastSuccessAt)}`}
+            title={`Last successful publish: ${formatDate(lastSuccessfulPublishAt)}`}
           >
-            published {formatDate(lastSuccessAt)}
+            published {formatDate(lastSuccessfulPublishAt)}
           </span>
         )}
-        {lastRunFailed && !lastSuccessAt && (
+        {shopifyDrifted && (
           <span
-            className="text-[9px] text-orange-400/70"
+            className="rounded bg-orange-900/30 px-1 py-0.5 text-[9px] font-medium text-orange-400"
+            title="Product was changed locally after the last successful Shopify sync"
+          >
+            out of sync
+          </span>
+        )}
+        {lastRunFailed && (
+          <span
+            className="text-[9px] text-orange-400/60"
             title={lastPublishRun?.errorMessage ?? "Last sync attempt failed"}
           >
             last sync failed
@@ -97,7 +110,7 @@ export function ProductPublishButton({
         <button
           onClick={handlePublish}
           disabled={isPending}
-          className="text-[10px] text-[#8b8fa8] hover:text-white disabled:opacity-50"
+          className={syncBtnClass}
         >
           {isPending ? "Syncing…" : "Sync to Shopify"}
         </button>
