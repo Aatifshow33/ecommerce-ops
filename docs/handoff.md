@@ -287,10 +287,20 @@ b9c64e8 (Phase 15 code) — Phase 16 was live Shopify verification and did not r
 - Verified: 28 total entries, entityType=product filter → 26 ✓, first entry is latest shopify-resync failure ✓
 - typecheck clean, build clean
 
+### Phase 23
+- `/audit-logs` page now accepts `searchParams` (`entityType`, `entityId`, `action`) — passes through to `getAuditLogs()` so the page renders pre-filtered
+- Active filter banner shown when any param is present: entity type + truncated ID + "clear ×" link back to unfiltered view
+- Entity-type breakdown only shown on the unfiltered view (not while filtered)
+- Empty state message contextual: "No audit entries match this filter." vs "No audit entries yet."
+- ID cells in the audit log table are now `<Link>` — click any row's ID to drill into that specific entity's history
+- Products page: "history" link added to each row pointing to `/audit-logs?entityType=product&entityId=<id>`
+- Verified: `?entityType=product&entityId=98dc73d6…` → 11 entries, all entityType=product ✓
+- typecheck clean (exactOptionalPropertyTypes guard applied), build clean
+
 ## Next exact task
-Phase 23 candidates:
-- Live resync to clear the known title mismatch on SHOPIFY-LIVE-001
-- Audit log drill-down: filter page by entityId from the products/orders pages
+Phase 24 candidates:
+- Live resync SHOPIFY-LIVE-001 to clear the known title mismatch (operational verification)
+- Orders page: "history" link drill-down to audit log per order
 
 Do not implement yet:
 - AI/OpenAI

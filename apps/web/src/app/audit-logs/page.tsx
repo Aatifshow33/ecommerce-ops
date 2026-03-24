@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getAuditLogs } from "../../lib/api";
 
 export const dynamic = "force-dynamic";
@@ -43,15 +44,28 @@ function JsonSummary({ json }: { json: Record<string, unknown> | null }) {
   );
 }
 
-export default async function AuditLogsPage() {
-  const result = await getAuditLogs(100);
+export default async function AuditLogsPage({
+  searchParams,
+}: {
+  searchParams: { entityType?: string; entityId?: string; action?: string };
+}) {
+  const { entityType, entityId, action } = searchParams;
+  const isFiltered = Boolean(entityType ?? entityId ?? action);
+
+  const result = await getAuditLogs(100, {
+    ...(entityType && { entityType }),
+    ...(entityId && { entityId }),
+    ...(action && { action }),
+  });
   const logs = result?.items ?? [];
   const total = result?.total ?? 0;
 
-  // Breakdown by entity type for the header
+  // Breakdown by entity type — only shown on unfiltered view
   const byEntity: Record<string, number> = {};
-  for (const log of logs) {
-    byEntity[log.entityType] = (byEntity[log.entityType] ?? 0) + 1;
+  if (!isFiltered) {
+    for (const log of logs) {
+      byEntity[log.entityType] = (byEntity[log.entityType] ?? 0) + 1;
+    }
   }
 
   return (
@@ -61,22 +75,52 @@ export default async function AuditLogsPage() {
         <div className="flex items-baseline gap-3">
           <h1 className="text-xl font-semibold text-white">Audit Log</h1>
           {total > 0 && (
-            <span className="text-sm text-[#8b8fa8]">
-              {total} entries
-            </span>
+            <span className="text-sm text-[#8b8fa8]">{total} entries</span>
           )}
         </div>
-        {Object.keys(byEntity).length > 0 && (
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#8b8fa8]">
-            {Object.entries(byEntity)
-              .sort((a, b) => b[1] - a[1])
-              .map(([type, count]) => (
-                <span key={type}>
-                  <span className="text-[#c9cdd9]">{type}</span>
-                  <span className="ml-1 text-[#555a75]">({count})</span>
-                </span>
-              ))}
+
+        {/* Active filter banner */}
+        {isFiltered ? (
+          <div className="mt-2 flex items-center gap-2 text-xs">
+            <span className="rounded bg-indigo-900/40 px-2 py-0.5 text-indigo-300">
+              filtered
+            </span>
+            {entityType && (
+              <span className="text-[#c9cdd9]">{entityType}</span>
+            )}
+            {entityId && (
+              <span
+                className="font-mono text-[#8b8fa8]"
+                title={entityId}
+              >
+                {entityId.slice(0, 8)}…
+              </span>
+            )}
+            {action && (
+              <span className={ACTION_COLORS[action] ?? "text-[#8b8fa8]"}>
+                {action}
+              </span>
+            )}
+            <Link
+              href="/audit-logs"
+              className="ml-1 text-[#555a75] hover:text-[#8b8fa8]"
+            >
+              clear ×
+            </Link>
           </div>
+        ) : (
+          Object.keys(byEntity).length > 0 && (
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#8b8fa8]">
+              {Object.entries(byEntity)
+                .sort((a, b) => b[1] - a[1])
+                .map(([type, count]) => (
+                  <span key={type}>
+                    <span className="text-[#c9cdd9]">{type}</span>
+                    <span className="ml-1 text-[#555a75]">({count})</span>
+                  </span>
+                ))}
+            </div>
+          )
         )}
       </div>
 
@@ -84,6 +128,8 @@ export default async function AuditLogsPage() {
         <p className="text-sm text-[#8b8fa8]">
           {result === null
             ? "API unavailable — start the API server."
+            : isFiltered
+            ? "No audit entries match this filter."
             : "No audit entries yet."}
         </p>
       ) : (
@@ -111,9 +157,14 @@ export default async function AuditLogsPage() {
                     {log.entityType}
                   </td>
                   <td className="py-3 pr-4 font-mono text-xs text-[#8b8fa8]">
-                    <span title={log.entityId}>
+                    {/* Link to filtered view for this specific entity */}
+                    <Link
+                      href={`/audit-logs?entityType=${log.entityType}&entityId=${log.entityId}`}
+                      className="hover:text-indigo-400"
+                      title={log.entityId}
+                    >
                       {log.entityId.slice(0, 8)}…
-                    </span>
+                    </Link>
                   </td>
                   <td className={`py-3 pr-4 text-xs font-medium capitalize ${ACTION_COLORS[log.action] ?? "text-[#8b8fa8]"}`}>
                     {log.action}

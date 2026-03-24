@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getProducts } from "../../lib/api";
 import { CreateProductForm } from "../../components/products/CreateProductForm";
 import { ProductStatusSelect } from "../../components/products/ProductStatusSelect";
@@ -52,7 +53,8 @@ export default async function ProductsPage() {
                 <th className="pb-3 pr-6 font-medium">Price</th>
                 <th className="pb-3 pr-6 font-medium">Margin</th>
                 <th className="pb-3 pr-6 font-medium">Supplier</th>
-                <th className="pb-3 font-medium">Shopify</th>
+                <th className="pb-3 pr-6 font-medium">Shopify</th>
+                <th className="pb-3 font-medium">Log</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#2a2d3e]">
@@ -94,7 +96,7 @@ export default async function ProductsPage() {
                   <td className="py-3 pr-6">
                     {p.supplier?.supplierName ?? "—"}
                   </td>
-                  <td className="py-3">
+                  <td className="py-3 pr-6">
                     <ProductPublishButton
                       productId={p.id}
                       productStatus={p.status}
@@ -104,6 +106,15 @@ export default async function ProductsPage() {
                       lastSuccessfulPublishAt={p.lastSuccessfulPublishAt}
                       shopifyDrifted={p.shopifyDrifted}
                     />
+                  </td>
+                  <td className="py-3">
+                    <Link
+                      href={`/audit-logs?entityType=product&entityId=${p.id}`}
+                      className="text-[10px] text-[#555a75] hover:text-indigo-400"
+                      title={`View audit history for ${p.sku}`}
+                    >
+                      history
+                    </Link>
                   </td>
                 </tr>
               ))}
