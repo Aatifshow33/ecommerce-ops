@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getTickets } from "../../lib/api";
 import { ResolveTicketForm } from "../../components/tickets/ResolveTicketForm";
 import { TicketSentimentSelect } from "../../components/tickets/TicketSentimentSelect";
@@ -53,7 +54,8 @@ export default async function SupportPage() {
                 <th className="pb-3 pr-6 font-medium">Order</th>
                 <th className="pb-3 pr-6 font-medium">Sentiment</th>
                 <th className="pb-3 pr-6 font-medium">Created</th>
-                <th className="pb-3 font-medium">Action</th>
+                <th className="pb-3 pr-6 font-medium">Action</th>
+                <th className="pb-3 font-medium">Log</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#2a2d3e]">
@@ -84,12 +86,21 @@ export default async function SupportPage() {
                   <td className="py-3 pr-6 text-xs text-[#8b8fa8]">
                     {formatDate(t.createdAt)}
                   </td>
-                  <td className="py-3">
+                  <td className="py-3 pr-6">
                     {t.resolvedAt !== null ? (
                       <span className="text-xs text-[#8b8fa8]">Resolved</span>
                     ) : (
                       <ResolveTicketForm ticketId={t.id} />
                     )}
+                  </td>
+                  <td className="py-3">
+                    <Link
+                      href={`/audit-logs?entityType=ticket&entityId=${t.id}`}
+                      className="text-[10px] text-[#555a75] hover:text-indigo-400"
+                      title={`View audit history for ticket`}
+                    >
+                      history
+                    </Link>
                   </td>
                 </tr>
               ))}

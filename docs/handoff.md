@@ -304,10 +304,17 @@ b9c64e8 (Phase 15 code) — Phase 16 was live Shopify verification and did not r
 - All three pages: added `import Link`, added "Log" column header, added history cell per row
 - typecheck clean, build clean — candidates/orders/suppliers all appear as dynamic routes in build output
 
+### Phase 25
+- Support page: "history" link added per ticket row → `/audit-logs?entityType=ticket&entityId=<id>`
+- entityType string matches what tickets route writes: `"ticket"`
+- Audit drill-down surface now consistent across all five entity pages: products, orders, candidates, suppliers, support/tickets
+- typecheck clean, build clean
+
 ## Next exact task
-Phase 25 candidates:
-- Live resync SHOPIFY-LIVE-001 to clear the known title mismatch (operational verification + proof)
-- Support page: "history" link drill-down per ticket
+Phase 26 candidates:
+- Live resync SHOPIFY-LIVE-001 to clear known title mismatch (operational verification)
+- Workflow runs page: add publish/resync run count to dashboard stat card (replace hardcoded "all time" with meaningful sub-label)
+- Creatives page: audit history links (entityType TBD — check creatives service)
 
 Do not implement yet:
 - AI/OpenAI
