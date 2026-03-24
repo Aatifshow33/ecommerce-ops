@@ -188,3 +188,27 @@ export interface CreativeSummary {
 export async function getCreatives(limit = 50) {
   return fetchList<CreativeSummary>("/api/creatives", { limit: String(limit) });
 }
+
+export interface AuditLogSummary {
+  id: string;
+  entityType: string;
+  entityId: string;
+  action: string;
+  actorType: string;
+  actorRef: string | null;
+  beforeJson: Record<string, unknown> | null;
+  afterJson: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export async function getAuditLogs(
+  limit = 50,
+  params?: { entityType?: string; entityId?: string; action?: string }
+) {
+  return fetchList<AuditLogSummary>("/api/audit-logs", {
+    limit: String(limit),
+    ...(params?.entityType && { entityType: params.entityType }),
+    ...(params?.entityId && { entityId: params.entityId }),
+    ...(params?.action && { action: params.action }),
+  });
+}

@@ -13,6 +13,7 @@ import {
   Bell,
   Workflow,
   Zap,
+  ClipboardList,
 } from "lucide-react";
 import { clsx } from "clsx";
 
@@ -26,6 +27,7 @@ const NAV_ITEMS = [
   { label: "Support", href: "/support", icon: Headphones },
   { label: "Alerts", href: "/alerts", icon: Bell },
   { label: "Workflow Runs", href: "/workflow-runs", icon: Workflow },
+  { label: "Audit Log",     href: "/audit-logs",   icon: ClipboardList },
 ] as const;
 
 export function Sidebar() {

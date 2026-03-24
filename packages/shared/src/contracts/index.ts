@@ -98,6 +98,16 @@ export const WorkflowRunFilterSchema = z.object({
 
 export type WorkflowRunFilter = z.infer<typeof WorkflowRunFilterSchema>;
 
+// ─── Audit logs ───────────────────────────────────────────────────────────────
+
+export const AuditLogFilterSchema = z.object({
+  entityType: z.string().optional(),
+  entityId: z.string().optional(),
+  action: z.string().optional(),
+});
+
+export type AuditLogFilter = z.infer<typeof AuditLogFilterSchema>;
+
 // ─── Approvals ────────────────────────────────────────────────────────────────
 
 export const ApprovalDecisionSchema = z.object({

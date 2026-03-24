@@ -274,10 +274,23 @@ b9c64e8 (Phase 15 code) — Phase 16 was live Shopify verification and did not r
 - Verified: 2 of 3 products flagged (both have null grossMarginTarget) — correct, matches what the products page locally computes
 - typecheck clean, build clean
 
+### Phase 22
+- `AuditLogFilterSchema` added to shared contracts: `entityType`, `entityId`, `action` optional params
+- `GET /api/audit-logs` added — pagination + filter by entityType/entityId/action, ordered by createdAt desc
+- Registered under `/api/audit-logs` in routes barrel
+- `AuditLogSummary` interface + `getAuditLogs()` fetcher added to `apps/web/src/lib/api.ts`
+- `/audit-logs` page added: timeline table with Time | Entity | ID (truncated) | Action | Actor | Ref | Before | After
+- Action color-coding: create=green, update=indigo, delete=red, approve=emerald, reject=orange, trigger=purple
+- Before/after columns show compact key:value summaries (top 4 fields, "+N more" if truncated)
+- Entity type breakdown shown in header (e.g. "product (26) candidate (2)")
+- "Audit Log" nav item added to Sidebar with ClipboardList icon
+- Verified: 28 total entries, entityType=product filter → 26 ✓, first entry is latest shopify-resync failure ✓
+- typecheck clean, build clean
+
 ## Next exact task
-Phase 22 candidates:
-- Richer audit log UI view (timeline or drill-down per entity)
-- Live resync to clear the known title mismatch on SHOPIFY-LIVE-001 (`shopify-client.ts` title normalization review)
+Phase 23 candidates:
+- Live resync to clear the known title mismatch on SHOPIFY-LIVE-001
+- Audit log drill-down: filter page by entityId from the products/orders pages
 
 Do not implement yet:
 - AI/OpenAI

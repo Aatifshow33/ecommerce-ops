@@ -14,6 +14,7 @@ import customersRoute from "./api/customers.js";
 import ordersRoute from "./api/orders.js";
 import ticketsRoute from "./api/tickets.js";
 import workflowsRoute from "./api/workflows.js";
+import auditLogsRoute from "./api/audit-logs.js";
 import webhooksRoute from "./api/webhooks.js";
 
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
@@ -29,6 +30,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await app.register(ordersRoute,     { prefix: "/api/orders"     });
   await app.register(ticketsRoute,    { prefix: "/api/tickets"    });
   await app.register(workflowsRoute,  { prefix: "/api/workflows"  });
+  await app.register(auditLogsRoute, { prefix: "/api/audit-logs" });
 
   // Integrations
   await app.register(webhooksRoute, { prefix: "/api/webhooks" });
