@@ -1,7 +1,7 @@
 # Current State
 
 ## Current phase
-Phase 19 complete
+Phase 20 complete
 
 ## Owner
 Claude Code + Codex
@@ -247,11 +247,29 @@ b9c64e8 (Phase 15 code) — Phase 16 was live Shopify verification and did not r
   - `checkedAt`, `remote` snapshot, and `diffs[]` all correctly populated
 - Failure safety verified: 422 for unlinked product; 502 for Shopify auth failure; product record untouched in all cases
 
+### Phase 20
+- `reconcile-service.ts` expanded from 2 to 4 compared fields: title, price, sku (if remote variant exists), product_type (nullish-normalized; "" == null to match publish behavior)
+- `shopifyDrifted` now computed inside `reconcileProduct` via a `workflowRun.findFirst` query (no longer inferred by callers)
+- 4-way `ReconcileStatus`: `in_sync | local_ahead | remote_changed | mismatch`
+  - `in_sync`: no diffs, no local drift
+  - `local_ahead`: no field diffs, but local was edited since last sync → resync to push
+  - `remote_changed`: diffs exist, no local drift → Shopify was changed externally → inspect
+  - `mismatch`: diffs AND local drift → both sides diverged → inspect
+- `recommendedAction: "none" | "resync" | "inspect"` added to `ReconcileResult`
+- `local` and `remote` full snapshots added to result — self-contained, no second request needed
+- `CheckReconcileResult` in `actions.ts` updated to include all new fields
+- `ProductPublishButton` — `ReconcileDisplay` sub-component replaces inline mismatch render:
+  - status icon + label per status (✓ green / △ blue / ⚡ orange / ⚠ orange)
+  - per-diff row shows `field  local → remote` with remote value in orange
+  - `recommendedAction` shown as a dim italic hint below diffs
+- Live verified: title `"SHOPIFY-LIVE-001"` (local) vs `"Shopify Live Test Product"` (remote) → `status: mismatch`, `recommendedAction: inspect`; price/sku/product_type all match — no false positives
+- Gate path: 422 for unlinked product ✓; remote fetch failure path unchanged ✓
+
 ## Next exact task
-Phase 20 candidates:
+Phase 21 candidates:
 - Wire Dashboard Margin Alerts stat card to real low-margin product count
 - Richer audit log UI view (timeline or drill-down per entity)
-- Live resync to clear title drift detected in Phase 19 reconcile check
+- Live resync to clear the known title mismatch on SHOPIFY-LIVE-001
 
 Do not implement yet:
 - AI/OpenAI

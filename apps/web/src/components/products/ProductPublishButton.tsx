@@ -28,6 +28,53 @@ function formatDate(iso: string): string {
   });
 }
 
+// ── Reconcile display sub-component ──────────────────────────────────────────
+
+const STATUS_META = {
+  in_sync:        { icon: "✓", label: "in sync",              color: "text-green-500/70" },
+  local_ahead:    { icon: "△", label: "local ahead",          color: "text-blue-400/80"  },
+  remote_changed: { icon: "⚡", label: "Shopify changed",      color: "text-orange-400"   },
+  mismatch:       { icon: "⚠", label: "mismatch",             color: "text-orange-400"   },
+} as const;
+
+const ACTION_HINT = {
+  none:    null,
+  resync:  "Push local changes to Shopify",
+  inspect: "Review diffs before resyncing",
+} as const;
+
+function ReconcileDisplay({
+  result,
+}: {
+  result: Extract<import("../../lib/actions").CheckReconcileResult, { success: true }>;
+}) {
+  const meta = STATUS_META[result.status];
+  const hint = ACTION_HINT[result.recommendedAction];
+
+  return (
+    <div className="flex flex-col gap-0.5 pt-0.5">
+      <span className={`text-[9px] font-medium ${meta.color}`}>
+        {meta.icon} {meta.label}
+      </span>
+      {result.diffs.map((d) => (
+        <span
+          key={d.field}
+          className="text-[9px] text-[#8b8fa8]"
+          title={`Local: ${d.local} · Shopify: ${d.remote}`}
+        >
+          <span className="text-[#555a75]">{d.field}</span>{" "}
+          <span className="text-[#8b8fa8]">{d.local}</span>
+          {" → "}
+          <span className="text-orange-400/80">{d.remote}</span>
+        </span>
+      ))}
+      {hint && (
+        <span className="text-[9px] text-[#555a75] italic">{hint}</span>
+      )}
+    </div>
+  );
+}
+
 export function ProductPublishButton({
   productId,
   productStatus,
@@ -158,23 +205,13 @@ export function ProductPublishButton({
           {isReconciling ? "Checking…" : "Check Shopify"}
         </button>
         {/* Reconcile result */}
-        {reconcileResult && "success" in reconcileResult && reconcileResult.status === "in_sync" && (
-          <span className="text-[9px] text-green-500/70">✓ in sync with Shopify</span>
-        )}
-        {reconcileResult && "success" in reconcileResult && reconcileResult.status === "mismatch" && (
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[9px] font-medium text-orange-400">⚠ mismatch</span>
-            {reconcileResult.diffs.map((d) => (
-              <span key={d.field} className="text-[9px] text-[#8b8fa8]" title={`Local: ${d.local} · Shopify: ${d.remote}`}>
-                {d.field}: <span className="text-orange-400/80">{d.remote}</span>
-              </span>
-            ))}
-          </div>
-        )}
         {reconcileResult && "error" in reconcileResult && (
           <span className="text-[9px] text-red-400/60" title={reconcileResult.error}>
             remote check failed
           </span>
+        )}
+        {reconcileResult && "success" in reconcileResult && (
+          <ReconcileDisplay result={reconcileResult} />
         )}
         {successLabel && (
           <span className="text-[10px] text-green-400">{successLabel}</span>

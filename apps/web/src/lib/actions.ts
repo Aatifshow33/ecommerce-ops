@@ -203,11 +203,30 @@ export interface ReconcileFieldDiff {
   remote: string;
 }
 
+export interface ReconcileLocalSnapshot {
+  title: string;
+  price: string | null;
+  sku: string;
+  productType: string | null;
+}
+
+export interface ReconcileRemoteSnapshot {
+  title: string;
+  price: string | null;
+  sku: string | null;
+  productType: string | null;
+  shopifyStatus: string;
+}
+
 export type CheckReconcileResult =
   | {
       success: true;
-      status: "in_sync" | "mismatch";
+      status: "in_sync" | "local_ahead" | "remote_changed" | "mismatch";
+      recommendedAction: "none" | "resync" | "inspect";
+      shopifyDrifted: boolean;
       diffs: ReconcileFieldDiff[];
+      local: ReconcileLocalSnapshot;
+      remote: ReconcileRemoteSnapshot;
       checkedAt: string;
       shopifyProductId: string;
     }
@@ -227,7 +246,11 @@ export async function checkReconciliationAction(
       error?: string;
       data?: {
         status: string;
+        recommendedAction: string;
+        shopifyDrifted: boolean;
         diffs: Array<{ field: string; local: string; remote: string }>;
+        local: ReconcileLocalSnapshot;
+        remote: ReconcileRemoteSnapshot;
         checkedAt: string;
         shopifyProductId: string;
       };
@@ -235,12 +258,17 @@ export async function checkReconciliationAction(
     if (!json.success) {
       return { error: json.error ?? "Reconcile check failed" };
     }
+    const d = json.data!;
     return {
       success: true,
-      status: (json.data?.status ?? "mismatch") as "in_sync" | "mismatch",
-      diffs: json.data?.diffs ?? [],
-      checkedAt: json.data?.checkedAt ?? "",
-      shopifyProductId: json.data?.shopifyProductId ?? "",
+      status: d.status as "in_sync" | "local_ahead" | "remote_changed" | "mismatch",
+      recommendedAction: d.recommendedAction as "none" | "resync" | "inspect",
+      shopifyDrifted: d.shopifyDrifted ?? false,
+      diffs: d.diffs ?? [],
+      local: d.local,
+      remote: d.remote,
+      checkedAt: d.checkedAt ?? "",
+      shopifyProductId: d.shopifyProductId ?? "",
     };
   } catch {
     return { error: "API unavailable — is the server running?" };
