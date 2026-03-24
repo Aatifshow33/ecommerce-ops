@@ -107,13 +107,20 @@ async function shopifyFetch(
     body: JSON.stringify(body),
   });
 
-  const json = (await res.json()) as {
+  let json: {
     product?: {
       id?: number | string;
       variants?: Array<{ id?: number | string }>;
     };
     errors?: unknown;
   };
+  try {
+    json = (await res.json()) as typeof json;
+  } catch {
+    // Shopify returned a non-JSON body (e.g. HTML error page from CDN/load-balancer).
+    // Classify as ShopifyApiError so routes return 502, not 500.
+    throw new ShopifyApiError(res.status, "Non-JSON response from Shopify", url);
+  }
 
   if (!res.ok) {
     throw new ShopifyApiError(res.status, json.errors ?? json, url);
@@ -207,7 +214,7 @@ export async function getShopifyProduct(
     },
   });
 
-  const json = (await res.json()) as {
+  let json: {
     product?: {
       id?: number | string;
       title?: string;
@@ -218,6 +225,13 @@ export async function getShopifyProduct(
     };
     errors?: unknown;
   };
+  try {
+    json = (await res.json()) as typeof json;
+  } catch {
+    // Shopify returned a non-JSON body (e.g. HTML error page from CDN/load-balancer).
+    // Classify as ShopifyApiError so routes return 502, not 500.
+    throw new ShopifyApiError(res.status, "Non-JSON response from Shopify", url);
+  }
 
   if (!res.ok) {
     throw new ShopifyApiError(res.status, json.errors ?? json, url);
