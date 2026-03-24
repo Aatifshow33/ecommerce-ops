@@ -18,10 +18,7 @@ import {
   ShopifyApiError,
   ShopifyCredentialsMissingError,
 } from "../../lib/services/publish-service.js";
-import {
-  reconcileProduct,
-  ReconcileGateError,
-} from "../../lib/services/reconcile-service.js";
+import { reconcileProduct, ReconcileGateError, isShopifyDrifted } from "../../lib/services/reconcile-service.js";
 import { requireShopifyConfig } from "../../lib/services/shopify-client.js";
 
 /** Products with grossMarginTarget below this threshold are flagged as low-margin. */
@@ -108,14 +105,10 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
       const lastPublishRun = lastPublishRunByProduct[p.id] ?? null;
       const lastSuccessAt = lastSuccessAtByProduct[p.id] ?? null;
 
-      // A published product is "drifted" if it has been modified locally after the
-      // last successful sync.  completedAt is written AFTER the product.update()
-      // inside publishProduct(), so right after a fresh publish updatedAt < completedAt.
-      // Any subsequent local edit pushes updatedAt past the old completedAt.
-      const shopifyDrifted = Boolean(
-        p.shopifyProductId &&
-          lastSuccessAt &&
-          new Date(p.updatedAt) > new Date(lastSuccessAt)
+      const shopifyDrifted = isShopifyDrifted(
+        p.shopifyProductId,
+        p.updatedAt,
+        lastSuccessAt
       );
 
       return {

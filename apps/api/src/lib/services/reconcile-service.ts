@@ -94,6 +94,18 @@ function normalizePrice(raw: unknown): string | null {
   return isNaN(n) ? null : n.toFixed(2);
 }
 
+export function isShopifyDrifted(
+  shopifyProductId: string | null,
+  updatedAt: Date | string,
+  lastSuccessfulSyncCompletedAt: Date | string | null | undefined
+): boolean {
+  return Boolean(
+    shopifyProductId &&
+      lastSuccessfulSyncCompletedAt &&
+      new Date(updatedAt) > new Date(lastSuccessfulSyncCompletedAt)
+  );
+}
+
 // ── Service ───────────────────────────────────────────────────────────────────
 
 export async function reconcileProduct(
@@ -128,9 +140,10 @@ export async function reconcileProduct(
     select: { completedAt: true },
   });
 
-  const shopifyDrifted = Boolean(
-    lastSuccessRun?.completedAt &&
-      new Date(product.updatedAt) > new Date(lastSuccessRun.completedAt)
+  const shopifyDrifted = isShopifyDrifted(
+    product.shopifyProductId,
+    product.updatedAt,
+    lastSuccessRun?.completedAt
   );
 
   // ── 4. Fetch remote state (read-only Shopify GET) ─────────────────────────
