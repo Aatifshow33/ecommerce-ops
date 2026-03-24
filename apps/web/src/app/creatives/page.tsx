@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getCreatives, getProducts } from "../../lib/api";
 import { CreateCreativeForm } from "../../components/creatives/CreateCreativeForm";
 import { CreativeStatusSelect } from "../../components/creatives/CreativeStatusSelect";
@@ -72,7 +73,8 @@ export default async function CreativesPage() {
                 <th className="pb-3 pr-6 font-medium">Status</th>
                 <th className="pb-3 pr-6 font-medium">CTR</th>
                 <th className="pb-3 pr-6 font-medium">ROAS</th>
-                <th className="pb-3 font-medium">Created</th>
+                <th className="pb-3 pr-6 font-medium">Created</th>
+                <th className="pb-3 font-medium">Log</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#2a2d3e]">
@@ -107,8 +109,17 @@ export default async function CreativesPage() {
                   <td className="py-3 pr-6 font-mono text-xs">
                     {c.roas != null ? c.roas.toFixed(2) : "—"}
                   </td>
-                  <td className="py-3 text-xs text-[#8b8fa8]">
+                  <td className="py-3 pr-6 text-xs text-[#8b8fa8]">
                     {formatDate(c.createdAt)}
+                  </td>
+                  <td className="py-3">
+                    <Link
+                      href={`/audit-logs?entityType=creative_asset&entityId=${c.id}`}
+                      className="text-[10px] text-[#555a75] hover:text-indigo-400"
+                      title={`View audit history for this creative`}
+                    >
+                      history
+                    </Link>
                   </td>
                 </tr>
               ))}

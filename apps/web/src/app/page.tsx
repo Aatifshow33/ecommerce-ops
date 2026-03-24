@@ -23,11 +23,12 @@ function StatCard({
 }
 
 export default async function DashboardPage() {
-  const [totalOrders, openTickets, workflowRuns, marginAlerts] = await Promise.all([
+  const [totalOrders, openTickets, workflowRuns, marginAlerts, failedRuns] = await Promise.all([
     fetchCount("/api/orders"),
     fetchCount("/api/tickets", { resolvedOnly: "false" }),
     fetchCount("/api/workflows/runs"),
     fetchCount("/api/products", { lowMarginOnly: "true" }),
+    fetchCount("/api/workflows/runs", { status: "failed" }),
   ]);
 
   const fmt = (n: number | null) => (n !== null ? String(n) : "—");
@@ -55,7 +56,13 @@ export default async function DashboardPage() {
         <StatCard
           label="Workflow Runs"
           value={fmt(workflowRuns)}
-          sub={workflowRuns !== null ? "all time" : "API unavailable"}
+          sub={
+            workflowRuns === null
+              ? "API unavailable"
+              : failedRuns !== null && failedRuns > 0
+              ? `${failedRuns} failed`
+              : "all time"
+          }
         />
         <StatCard
           label="Margin Alerts"

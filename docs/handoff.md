@@ -310,11 +310,18 @@ b9c64e8 (Phase 15 code) — Phase 16 was live Shopify verification and did not r
 - Audit drill-down surface now consistent across all five entity pages: products, orders, candidates, suppliers, support/tickets
 - typecheck clean, build clean
 
+### Phase 26
+- Creatives page: "Log" history link added per row → `/audit-logs?entityType=creative_asset&entityId=<id>`; entityType matches what creative-service writes: `"creative_asset"`
+- Audit drill-down now covers all six entity pages: products, orders, candidates, suppliers, tickets, creatives
+- Dashboard Workflow Runs stat card: `fetchCount("/api/workflows/runs", { status: "failed" })` added to Promise.all; sub-label now shows "N failed" when failures exist, falls back to "all time" when clean
+- Uses existing WorkflowRunFilterSchema `status` param — no new API needed
+- typecheck clean, build clean
+
 ## Next exact task
-Phase 26 candidates:
-- Live resync SHOPIFY-LIVE-001 to clear known title mismatch (operational verification)
-- Workflow runs page: add publish/resync run count to dashboard stat card (replace hardcoded "all time" with meaningful sub-label)
-- Creatives page: audit history links (entityType TBD — check creatives service)
+Phase 27 candidates:
+- Live resync SHOPIFY-LIVE-001 to clear known title mismatch (operational — start API, run curl)
+- Dashboard: show "N running" sub-label on Workflow Runs card when any runs are in-progress
+- Workflow runs page: filter by workflowName from a dropdown or query param
 
 Do not implement yet:
 - AI/OpenAI
