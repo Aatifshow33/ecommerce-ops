@@ -6,6 +6,7 @@ import {
   CreateProductSchema,
   UpdateProductSchema,
   ReconcileResponseDataSchema,
+  summarizeReconcileContractIssues,
 } from "@ecommerce-ops/shared";
 import { paginated, ok, err } from "../../lib/response.js";
 import {
@@ -348,7 +349,10 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
         const validated = ReconcileResponseDataSchema.safeParse(result);
         if (!validated.success) {
           fastify.log.error(
-            { issues: validated.error.issues, productId: request.params.id },
+            {
+              reconcileContractError: summarizeReconcileContractIssues(validated.error),
+              productId: request.params.id,
+            },
             "Reconcile result failed contract validation"
           );
           return reply.status(500).send(

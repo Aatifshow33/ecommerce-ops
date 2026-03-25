@@ -23,7 +23,11 @@ import {
   deriveReconcileOperatorState,
   deriveVariantIntegrityUiState,
 } from "../reconcile-map";
-import { ReconcileResponseDataSchema } from "@ecommerce-ops/shared";
+import {
+  ReconcileResponseDataSchema,
+  summarizeReconcileContractIssues,
+  RECONCILE_CONTRACT_ERROR_CODE,
+} from "@ecommerce-ops/shared";
 
 // ── Shared fixture ────────────────────────────────────────────────────────────
 
@@ -337,4 +341,50 @@ assert.equal(
     "G8: undefined → showVariantUnlinkedWarning must be false");
 }
 
-console.log("✓ reconcile-web-contract: 39/39 assertions passed");
+// ── H: summarizeReconcileContractIssues canonical failure helper ──────────────
+
+// H1–H3: invalid status enum → canonical code + normalized issues with field path
+{
+  const parseResult = ReconcileResponseDataSchema.safeParse({
+    productId: "p1",
+    shopifyProductId: "sp1",
+    status: "not_valid",        // invalid enum value
+    recommendedAction: "none",
+    shopifyDrifted: false,
+    shopifyVariantIntegrity: null,
+    diffs: [],
+    checkedAt: "2026-03-25T00:00:00.000Z",
+    local: { title: "T", price: "10.00", sku: "SKU1", productType: null },
+    remote: { title: "T", price: "10.00", sku: "SKU1", productType: null, shopifyStatus: "active" },
+  });
+  assert.equal(parseResult.success, false, "precondition: bad status must fail parse");
+  const failure = summarizeReconcileContractIssues(parseResult.error!);
+  assert.equal(failure.code, RECONCILE_CONTRACT_ERROR_CODE,
+    "H1: invalid status → failure.code must be the canonical error code");
+  assert.ok(failure.issues.length > 0,
+    "H2: invalid status → failure.issues must be non-empty");
+  assert.ok(failure.issues.some((s) => s.includes("status")),
+    "H3: invalid status → at least one issue must reference the 'status' field path");
+}
+
+// H4: missing required field → issues reference the missing field name
+{
+  const parseResult = ReconcileResponseDataSchema.safeParse({
+    productId: "p2",
+    // shopifyProductId intentionally omitted
+    status: "in_sync",
+    recommendedAction: "none",
+    shopifyDrifted: false,
+    shopifyVariantIntegrity: null,
+    diffs: [],
+    checkedAt: "2026-03-25T00:00:00.000Z",
+    local: { title: "T", price: "10.00", sku: "SKU2", productType: null },
+    remote: { title: "T", price: "10.00", sku: "SKU2", productType: null, shopifyStatus: "active" },
+  });
+  assert.equal(parseResult.success, false, "precondition: missing field must fail parse");
+  const failure = summarizeReconcileContractIssues(parseResult.error!);
+  assert.ok(failure.issues.some((s) => s.includes("shopifyProductId")),
+    "H4: missing shopifyProductId → failure.issues must reference the missing field");
+}
+
+console.log("✓ reconcile-web-contract: 43/43 assertions passed");

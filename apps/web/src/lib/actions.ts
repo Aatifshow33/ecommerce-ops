@@ -13,6 +13,7 @@ import { revalidatePath } from "next/cache";
 import { mapCheckReconcileApiData } from "./reconcile-map";
 import {
   ReconcileResponseDataSchema,
+  summarizeReconcileContractIssues,
 } from "@ecommerce-ops/shared";
 import type {
   ReconcileFieldDiff,
@@ -21,6 +22,7 @@ import type {
   ReconcileStatus,
   RecommendedAction,
   ShopifyVariantIntegrity,
+  ReconcileContractErrorCode,
 } from "@ecommerce-ops/shared";
 
 const API_URL =
@@ -231,7 +233,7 @@ export type CheckReconcileResult =
       checkedAt: string;
       shopifyProductId: string;
     }
-  | { error: string };
+  | { error: string; code?: ReconcileContractErrorCode };
 
 /** Fetch current Shopify state for a linked product and compare with local data. */
 export async function checkReconciliationAction(
@@ -262,7 +264,8 @@ export async function checkReconciliationAction(
     }
     const parsed = ReconcileResponseDataSchema.safeParse(json.data);
     if (!parsed.success) {
-      return { error: "Reconcile response does not match expected contract" };
+      const failure = summarizeReconcileContractIssues(parsed.error);
+      return { error: "Reconcile response does not match expected contract", code: failure.code };
     }
     return mapCheckReconcileApiData(parsed.data);
   } catch {

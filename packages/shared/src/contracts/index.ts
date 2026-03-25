@@ -175,3 +175,33 @@ export const ReconcileResponseDataSchema = z.object({
   remote: ReconcileRemoteSnapshotSchema,
 });
 export type ReconcileResponseData = z.infer<typeof ReconcileResponseDataSchema>;
+
+// ─── Reconcile contract failure ───────────────────────────────────────────────
+
+/** Stable error code emitted at both API and web boundaries when the reconcile response fails schema validation. */
+export const RECONCILE_CONTRACT_ERROR_CODE = "RECONCILE_CONTRACT_VIOLATION" as const;
+export type ReconcileContractErrorCode = typeof RECONCILE_CONTRACT_ERROR_CODE;
+
+export interface ReconcileContractFailure {
+  code: ReconcileContractErrorCode;
+  /** Normalized issue summaries (one per Zod issue, path + message). */
+  issues: string[];
+}
+
+/**
+ * Normalizes a Zod parse error into a stable reconcile contract failure shape.
+ * Used at the API and web boundaries so invalid-contract failures are described
+ * consistently across both sides.
+ */
+export function summarizeReconcileContractIssues(zodError: {
+  issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }>;
+}): ReconcileContractFailure {
+  return {
+    code: RECONCILE_CONTRACT_ERROR_CODE,
+    issues: zodError.issues.map((issue) =>
+      issue.path.length > 0
+        ? `${issue.path.map(String).join(".")}: ${issue.message}`
+        : `(root): ${issue.message}`
+    ),
+  };
+}
