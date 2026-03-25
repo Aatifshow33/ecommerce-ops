@@ -22,6 +22,7 @@ import {
   ACTION_HINT_MAP,
   deriveReconcileOperatorState,
   deriveVariantIntegrityUiState,
+  deriveReconcileErrorUiState,
 } from "../reconcile-map";
 import {
   ReconcileResponseDataSchema,
@@ -387,4 +388,28 @@ assert.equal(
     "H4: missing shopifyProductId → failure.issues must reference the missing field");
 }
 
-console.log("✓ reconcile-web-contract: 43/43 assertions passed");
+// ── I: deriveReconcileErrorUiState reconcile error UI semantics ───────────────
+
+// I1–I2: contract violation → distinct, non-generic operator state
+{
+  const state = deriveReconcileErrorUiState({
+    error: "Reconcile response does not match expected contract",
+    code: "RECONCILE_CONTRACT_VIOLATION",
+  });
+  assert.equal(state.isContractViolation, true,
+    "I1: RECONCILE_CONTRACT_VIOLATION → isContractViolation must be true");
+  assert.ok(
+    typeof state.message === "string" && state.message !== "remote check failed",
+    "I2: RECONCILE_CONTRACT_VIOLATION → message must be distinct from the generic fallback");
+}
+
+// I3–I4: generic error (no code) → generic fallback, not a contract violation
+{
+  const state = deriveReconcileErrorUiState({ error: "API unavailable — is the server running?" });
+  assert.equal(state.isContractViolation, false,
+    "I3: generic error (no code) → isContractViolation must be false");
+  assert.equal(state.message, "remote check failed",
+    "I4: generic error → message must be the stable generic fallback");
+}
+
+console.log("✓ reconcile-web-contract: 47/47 assertions passed");

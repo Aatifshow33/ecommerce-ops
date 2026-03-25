@@ -13,6 +13,7 @@
  * Local duplicate type declarations have been removed.
  */
 
+import { RECONCILE_CONTRACT_ERROR_CODE } from "@ecommerce-ops/shared";
 import type {
   ShopifyVariantIntegrity,
   ReconcileStatus,
@@ -20,6 +21,7 @@ import type {
   ReconcileFieldDiff,
   ReconcileLocalSnapshot,
   ReconcileRemoteSnapshot,
+  ReconcileContractErrorCode,
 } from "@ecommerce-ops/shared";
 
 export type {
@@ -156,5 +158,34 @@ export function deriveReconcileOperatorState(
     showVariantUnlinkedWarning,
     hasIntegrityDebt,
     isNoActionState,
+  };
+}
+
+/** Operator-facing UI state for a reconcile action error result. */
+export interface ReconcileErrorUiState {
+  /** Operator-facing message describing the failure. */
+  message: string;
+  /** True when the error is specifically a reconcile contract violation, not a transient failure. */
+  isContractViolation: boolean;
+}
+
+/**
+ * Derives the operator-facing UI state for a reconcile action error.
+ * Distinguishes contract violations (deterministic, needs investigation) from
+ * generic / transient failures (can retry).
+ */
+export function deriveReconcileErrorUiState(result: {
+  error: string;
+  code?: ReconcileContractErrorCode;
+}): ReconcileErrorUiState {
+  if (result.code === RECONCILE_CONTRACT_ERROR_CODE) {
+    return {
+      isContractViolation: true,
+      message: "Unexpected API response — contact support",
+    };
+  }
+  return {
+    isContractViolation: false,
+    message: "remote check failed",
   };
 }

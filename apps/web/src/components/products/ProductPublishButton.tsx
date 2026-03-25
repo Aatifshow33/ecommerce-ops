@@ -10,6 +10,7 @@ import {
 import {
   deriveVariantIntegrityUiState,
   deriveReconcileOperatorState,
+  deriveReconcileErrorUiState,
 } from "../../lib/reconcile-map";
 import type { LastPublishRun } from "../../lib/api";
 
@@ -169,6 +170,11 @@ export function ProductPublishButton({
     const lastRunFailed = lastPublishRun?.status === "failed";
     // Sync button is prominent (orange border) when the operator should act
     const needsAction = shopifyDrifted || lastRunFailed;
+    const reconcileError: Extract<CheckReconcileResult, { error: string }> | null =
+      reconcileResult !== null && "error" in reconcileResult ? reconcileResult : null;
+    const reconcileErrorUiState = reconcileError
+      ? deriveReconcileErrorUiState(reconcileError)
+      : null;
     const syncBtnClass = needsAction
       ? "rounded border border-orange-500/50 px-2 py-0.5 text-[10px] font-medium text-orange-400 hover:border-orange-400 hover:text-orange-300 disabled:opacity-50"
       : "text-[10px] text-[#8b8fa8] hover:text-white disabled:opacity-50";
@@ -229,9 +235,12 @@ export function ProductPublishButton({
           {isReconciling ? "Checking…" : "Check Shopify"}
         </button>
         {/* Reconcile result */}
-        {reconcileResult && "error" in reconcileResult && (
-          <span className="text-[9px] text-red-400/60" title={reconcileResult.error}>
-            remote check failed
+        {reconcileError && reconcileErrorUiState && (
+          <span
+            className={`text-[9px] ${reconcileErrorUiState.isContractViolation ? "text-orange-400/70" : "text-red-400/60"}`}
+            title={reconcileError.error}
+          >
+            {reconcileErrorUiState.message}
           </span>
         )}
         {reconcileResult && "success" in reconcileResult && (
