@@ -153,10 +153,19 @@ export async function publishProduct(
 
   const isUpdate = product.shopifyProductId != null;
 
+  // When updating an existing Shopify product, look up the persisted variant ID
+  // so the update targets the exact variant — same contract as resyncProduct.
+  const variantRow = isUpdate
+    ? await db.productVariant.findFirst({
+        where: { productId: product.id, sku: product.sku },
+        select: { shopifyVariantId: true },
+      })
+    : null;
+
   try {
     // ── 5. Shopify call ──────────────────────────────────────────────────────
     const result = isUpdate
-      ? await updateShopifyProduct(shopifyConfig, product.shopifyProductId!, payload)
+      ? await updateShopifyProduct(shopifyConfig, product.shopifyProductId!, payload, variantRow?.shopifyVariantId ?? null)
       : await createShopifyProduct(shopifyConfig, payload);
 
     // ── 6a. Success: persist identifiers ────────────────────────────────────
