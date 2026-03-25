@@ -8,10 +8,10 @@ import {
   type CheckReconcileResult,
 } from "../../lib/actions";
 import {
-  deriveVariantIntegrityUiState,
   deriveReconcileCheckUiState,
   type ReconcileCheckUiState,
 } from "../../lib/reconcile-map";
+import { derivePublishOperatorState } from "../../lib/publish-operator-state";
 import type { LastPublishRun } from "../../lib/api";
 
 interface Props {
@@ -151,13 +151,19 @@ export function ProductPublishButton({
     }
   }
 
+  // Derive canonical publish operator state once — both branches consume it.
+  const ps = derivePublishOperatorState({
+    shopifyProductId,
+    lastPublishRun,
+    shopifyDrifted,
+    shopifyVariantIntegrity,
+  });
+
   // ── Published: has Shopify ID ─────────────────────────────────────────────
   if (shopifyProductId) {
-    const lastRunFailed = lastPublishRun?.status === "failed";
-    // Sync button is prominent (orange border) when the operator should act
-    const needsAction = shopifyDrifted || lastRunFailed;
     const reconcileCheckState = deriveReconcileCheckUiState(reconcileResult);
-    const syncBtnClass = needsAction
+    // Sync button is visually prominent (orange border) when the operator should act
+    const syncBtnClass = ps.needsAction
       ? "rounded border border-orange-500/50 px-2 py-0.5 text-[10px] font-medium text-orange-400 hover:border-orange-400 hover:text-orange-300 disabled:opacity-50"
       : "text-[10px] text-[#8b8fa8] hover:text-white disabled:opacity-50";
 
@@ -174,7 +180,7 @@ export function ProductPublishButton({
             published {formatDate(lastSuccessfulPublishAt)}
           </span>
         )}
-        {shopifyDrifted && (
+        {ps.showOutOfSync && (
           <span
             className="rounded bg-orange-900/30 px-1 py-0.5 text-[9px] font-medium text-orange-400"
             title="Product was changed locally after the last successful Shopify sync"
@@ -182,25 +188,22 @@ export function ProductPublishButton({
             out of sync
           </span>
         )}
-        {lastRunFailed && (
+        {ps.lastRunFailed && (
           <span
             className="text-[9px] text-orange-400/60"
-            title={lastPublishRun?.errorMessage ?? "Last sync attempt failed"}
+            title={ps.lastSyncFailedTooltip ?? undefined}
           >
             last sync failed
           </span>
         )}
-        {(() => {
-          const integ = deriveVariantIntegrityUiState(shopifyVariantIntegrity);
-          return integ.showVariantUnlinkedWarning ? (
-            <span
-              className="rounded bg-yellow-900/30 px-1 py-0.5 text-[9px] font-medium text-yellow-400"
-              title={integ.warningTooltip ?? undefined}
-            >
-              variant unlinked
-            </span>
-          ) : null;
-        })()}
+        {ps.showVariantUnlinkedWarning && (
+          <span
+            className="rounded bg-yellow-900/30 px-1 py-0.5 text-[9px] font-medium text-yellow-400"
+            title={ps.variantWarningTooltip ?? undefined}
+          >
+            variant unlinked
+          </span>
+        )}
         <button
           onClick={handleResync}
           disabled={isPending || isReconciling}
@@ -238,8 +241,6 @@ export function ProductPublishButton({
   }
 
   // ── Ready: active + price, not yet published ──────────────────────────────
-  const hadFailedAttempt = lastPublishRun?.status === "failed";
-
   return (
     <div className="flex flex-col items-start gap-0.5">
       <button
@@ -249,10 +250,10 @@ export function ProductPublishButton({
       >
         {isPending ? "Publishing…" : "Publish to Shopify"}
       </button>
-      {hadFailedAttempt && !isPending && !error && (
+      {ps.hadFailedAttempt && !isPending && !error && (
         <span
           className="text-[9px] text-[#555a75]"
-          title={lastPublishRun?.errorMessage ?? "Previous attempt failed"}
+          title={ps.prevAttemptTooltip ?? undefined}
         >
           prev attempt failed
         </span>

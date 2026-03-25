@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "NODE_ENV=production next build",
     "start": "next start",
-    "test": "tsx src/lib/__tests__/reconcile-web-contract.test.ts && tsx src/lib/__tests__/publish-web-contract.test.ts && tsx src/lib/__tests__/products-last-publish-run-web-contract.test.ts",
+    "test": "tsx src/lib/__tests__/reconcile-web-contract.test.ts && tsx src/lib/__tests__/publish-web-contract.test.ts && tsx src/lib/__tests__/products-last-publish-run-web-contract.test.ts && tsx src/lib/__tests__/publish-operator-state.test.ts",
     "typecheck": "tsc --noEmit",
     "lint": "next lint"
   },
