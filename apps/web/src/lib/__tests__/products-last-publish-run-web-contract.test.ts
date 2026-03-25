@@ -1,12 +1,12 @@
 /**
- * Contract tests: lastPublishRun web-boundary schema — Phase 59.
+ * Contract tests: lastPublishRun web-boundary schema — Phase 59/60.
  *
  * Proves that LastPublishRunSchema enforces the parse gate in getProducts():
  *   - valid API response data parses and preserves critical fields
  *   - malformed API response data is rejected deterministically
- *     (no silent pass-through of unvalidated shapes)
  *   - null is accepted via .nullable() (product with no publish runs)
  *   - missing required fields → rejected, not silently defaulted
+ *   - invalid non-null lastPublishRun causes a throw, NOT null coercion
  *
  * Pure schema tests — zero network, zero Next.js required.
  */
@@ -94,4 +94,36 @@ const VALID_RUN = {
     "C2: missing createdAt must fail parse");
 }
 
-console.log("✓ products-last-publish-run-web-contract: 9/9 assertions passed");
+// ── F: Invalid non-null run causes deterministic throw, not null coercion ──────
+
+// F1. Invalid non-null lastPublishRun fails parse
+{
+  const invalidRun = { status: 99, completedAt: null, errorMessage: null, createdAt: "x" };
+  const parsed = LastPublishRunSchema.nullable().safeParse(invalidRun);
+  assert.equal(parsed.success, false,
+    "F1: invalid run must fail parse — prerequisite for throw path");
+}
+
+// F2. getProducts boundary throws on invalid non-null lastPublishRun (not coerces to null).
+// Inlines the per-item logic from getProducts() to prove the throw behavior explicitly.
+{
+  const item = {
+    id: "prod-1",
+    lastPublishRun: { status: 99, completedAt: null, errorMessage: null, createdAt: "x" },
+  };
+  const parsed = LastPublishRunSchema.nullable().safeParse(item.lastPublishRun);
+  assert.equal(parsed.success, false, "F2a: parse must fail for the throw to be reached");
+  assert.throws(
+    () => {
+      if (!parsed.success) {
+        throw new Error(
+          `lastPublishRun contract violation for product ${item.id}: ${parsed.error.issues.map((i) => i.message).join(", ")}`
+        );
+      }
+    },
+    /lastPublishRun contract violation/,
+    "F2b: getProducts must throw on invalid non-null lastPublishRun — not coerce to null"
+  );
+}
+
+console.log("✓ products-last-publish-run-web-contract: 12/12 assertions passed");

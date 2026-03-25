@@ -122,12 +122,15 @@ export async function getProducts(limit = 20) {
     ...result,
     items: result.items.map((item) => {
       const parsed = LastPublishRunSchema.nullable().safeParse(item.lastPublishRun);
-      return {
-        ...item,
-        // If the field doesn't match the contract, fail safe to null rather than
-        // passing through an unvalidated shape that downstream renderers can't trust.
-        lastPublishRun: parsed.success ? parsed.data : null,
-      };
+      if (!parsed.success) {
+        // An invalid non-null lastPublishRun is a contract violation — throw so the
+        // caller sees a deterministic failure rather than a silent null that looks like
+        // "product has no publish runs".
+        throw new Error(
+          `lastPublishRun contract violation for product ${item.id}: ${parsed.error.issues.map((i) => i.message).join(", ")}`
+        );
+      }
+      return { ...item, lastPublishRun: parsed.data };
     }),
   };
 }

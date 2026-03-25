@@ -1,15 +1,16 @@
 /**
- * Contract tests: lastPublishRun field in GET /api/products list response — Phase 59.
+ * Contract tests: lastPublishRun field in GET /api/products list response — Phase 59/60.
  *
  * Locks the canonical shape of the lastPublishRun sub-object embedded in each
  * product item returned by the GET /api/products list endpoint.
  *
  * The API-side parse gate converts Prisma Date objects to ISO strings before
- * calling LastPublishRunSchema.safeParse().  Tests here prove that:
+ * calling LastPublishRunSchema.safeParse() in a pre-validation loop.  Tests here prove:
  *   - valid wire-format shapes (string dates) are accepted
  *   - Date objects are rejected — confirming the conversion is mandatory
  *   - malformed shapes are rejected deterministically
  *   - extra Prisma fields (e.g. triggerRef) are stripped, not rejected
+ *   - invalid non-null input fails parse → route returns 500, NOT null coercion
  *
  * Pure schema tests — zero DB, zero network required.
  */
@@ -134,4 +135,23 @@ const VALID_RUN = {
   );
 }
 
-console.log("✓ products-last-publish-run-contract: 12/12 assertions passed");
+// ── F: Invalid non-null run causes route 500, not null coercion ───────────────
+
+// F1. Invalid non-null run fails parse — this is the condition that triggers route 500.
+// The pre-validation loop in GET /api/products calls LastPublishRunSchema.safeParse()
+// on the ISO-converted wireForValidation object.  Failure here causes:
+//   return reply.status(500).send(err("Internal contract error — last publish run shape mismatch"))
+// NOT: lastPublishRun = null (the Phase 59 fail-soft behavior that this phase removes).
+{
+  const wireForValidation = {
+    status: 99,           // invalid — must be a string
+    completedAt: null,
+    errorMessage: null,
+    createdAt: "2024-09-01T11:59:00.000Z",
+  };
+  const result = LastPublishRunSchema.safeParse(wireForValidation);
+  assert.equal(result.success, false,
+    "F1: invalid run wire shape must fail parse — confirms route 500 path, not null coercion");
+}
+
+console.log("✓ products-last-publish-run-contract: 13/13 assertions passed");

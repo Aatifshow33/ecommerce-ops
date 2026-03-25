@@ -107,30 +107,32 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
       }
     }
 
-    const enrichedItems = items.map((p) => {
-      const lastPublishRunRaw = lastPublishRunByProduct[p.id] ?? null;
-      let lastPublishRun: typeof lastPublishRunRaw = null;
-      if (lastPublishRunRaw !== null) {
-        // Convert Prisma Date fields to ISO strings for wire-format schema validation.
-        // JSON.stringify does the same conversion when sending the response, so the
-        // client always receives strings regardless of which branch is taken here.
-        const wireForValidation = {
-          status: lastPublishRunRaw.status,
-          completedAt: lastPublishRunRaw.completedAt?.toISOString() ?? null,
-          errorMessage: lastPublishRunRaw.errorMessage,
-          createdAt: lastPublishRunRaw.createdAt.toISOString(),
-        };
-        const validated = LastPublishRunSchema.safeParse(wireForValidation);
-        if (validated.success) {
-          lastPublishRun = lastPublishRunRaw;
-        } else {
-          fastify.log.warn(
-            { issues: validated.error.issues, productId: p.id },
-            "lastPublishRun failed contract validation — omitting from response"
-          );
-          // lastPublishRun stays null
-        }
+    // Pre-validate all lastPublishRun shapes before building enrichedItems.
+    // An invalid non-null shape is a data integrity violation — fail the route
+    // deterministically with a 500 rather than silently degrading to null.
+    for (const p of items) {
+      const lastPublishRunRaw = lastPublishRunByProduct[p.id];
+      if (!lastPublishRunRaw) continue;
+      const wireForValidation = {
+        status: lastPublishRunRaw.status,
+        completedAt: lastPublishRunRaw.completedAt?.toISOString() ?? null,
+        errorMessage: lastPublishRunRaw.errorMessage,
+        createdAt: lastPublishRunRaw.createdAt.toISOString(),
+      };
+      const validated = LastPublishRunSchema.safeParse(wireForValidation);
+      if (!validated.success) {
+        fastify.log.error(
+          { issues: validated.error.issues, productId: p.id },
+          "lastPublishRun failed contract validation"
+        );
+        return reply.status(500).send(
+          err("Internal contract error — last publish run shape mismatch")
+        );
       }
+    }
+
+    const enrichedItems = items.map((p) => {
+      const lastPublishRun = lastPublishRunByProduct[p.id] ?? null;
       const lastSuccessAt = lastSuccessAtByProduct[p.id] ?? null;
 
       const shopifyDrifted = isShopifyDrifted(
