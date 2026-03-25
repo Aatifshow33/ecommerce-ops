@@ -92,6 +92,8 @@ export interface ProductSummary {
   lastSuccessfulPublishAt: string | null;
   /** true when the product was modified locally after its last successful Shopify sync */
   shopifyDrifted: boolean;
+  /** null = not Shopify-linked; "ok" = variant row + ID present; otherwise identifies the gap */
+  shopifyVariantIntegrity: "ok" | "no_variant_row" | "missing_shopify_variant_id" | null;
   supplier?: { supplierName: string } | null;
 }
 

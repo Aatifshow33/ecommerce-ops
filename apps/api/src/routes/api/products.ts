@@ -61,7 +61,7 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
         include: {
           supplier: { select: { id: true, supplierName: true } },
           candidate: { select: { id: true, normalizedName: true, overallScore: true } },
-          variants: { select: { id: true, sku: true, option1: true, price: true } },
+          variants: { select: { id: true, sku: true, option1: true, price: true, shopifyVariantId: true } },
         },
       }),
       fastify.db.product.count({ where }),
@@ -111,11 +111,23 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
         lastSuccessAt
       );
 
+      // Variant persistence integrity: only meaningful for Shopify-linked products.
+      const variantForSku = p.variants.find((v) => v.sku === p.sku);
+      const shopifyVariantIntegrity: "ok" | "no_variant_row" | "missing_shopify_variant_id" | null =
+        p.shopifyProductId === null
+          ? null
+          : variantForSku === undefined
+          ? "no_variant_row"
+          : variantForSku.shopifyVariantId === null
+          ? "missing_shopify_variant_id"
+          : "ok";
+
       return {
         ...p,
         lastPublishRun,
         lastSuccessfulPublishAt: lastSuccessAt ? lastSuccessAt.toISOString() : null,
         shopifyDrifted,
+        shopifyVariantIntegrity,
       };
     });
 

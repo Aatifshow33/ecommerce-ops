@@ -17,6 +17,7 @@ interface Props {
   lastPublishRun: LastPublishRun | null;
   lastSuccessfulPublishAt: string | null;
   shopifyDrifted: boolean;
+  shopifyVariantIntegrity: "ok" | "no_variant_row" | "missing_shopify_variant_id" | null;
 }
 
 function formatDate(iso: string): string {
@@ -83,6 +84,7 @@ export function ProductPublishButton({
   lastPublishRun,
   lastSuccessfulPublishAt,
   shopifyDrifted,
+  shopifyVariantIntegrity,
 }: Props) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -188,6 +190,19 @@ export function ProductPublishButton({
             title={lastPublishRun?.errorMessage ?? "Last sync attempt failed"}
           >
             last sync failed
+          </span>
+        )}
+        {(shopifyVariantIntegrity === "no_variant_row" ||
+          shopifyVariantIntegrity === "missing_shopify_variant_id") && (
+          <span
+            className="rounded bg-yellow-900/30 px-1 py-0.5 text-[9px] font-medium text-yellow-400"
+            title={
+              shopifyVariantIntegrity === "no_variant_row"
+                ? "No local variant row — resync to restore variant linking"
+                : "Variant row exists but shopifyVariantId is missing — resync to restore"
+            }
+          >
+            variant unlinked
           </span>
         )}
         <button

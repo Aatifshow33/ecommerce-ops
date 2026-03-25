@@ -105,6 +105,7 @@ export default async function ProductsPage() {
                       lastPublishRun={p.lastPublishRun}
                       lastSuccessfulPublishAt={p.lastSuccessfulPublishAt}
                       shopifyDrifted={p.shopifyDrifted}
+                      shopifyVariantIntegrity={p.shopifyVariantIntegrity}
                     />
                   </td>
                   <td className="py-3">
