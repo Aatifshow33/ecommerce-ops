@@ -224,6 +224,7 @@ export type CheckReconcileResult =
       status: "in_sync" | "local_ahead" | "remote_changed" | "mismatch";
       recommendedAction: "none" | "resync" | "inspect";
       shopifyDrifted: boolean;
+      shopifyVariantIntegrity: "ok" | "no_variant_row" | "missing_shopify_variant_id" | null;
       diffs: ReconcileFieldDiff[];
       local: ReconcileLocalSnapshot;
       remote: ReconcileRemoteSnapshot;
@@ -248,6 +249,7 @@ export async function checkReconciliationAction(
         status: string;
         recommendedAction: string;
         shopifyDrifted: boolean;
+        shopifyVariantIntegrity: "ok" | "no_variant_row" | "missing_shopify_variant_id" | null;
         diffs: Array<{ field: string; local: string; remote: string }>;
         local: ReconcileLocalSnapshot;
         remote: ReconcileRemoteSnapshot;
@@ -264,6 +266,7 @@ export async function checkReconciliationAction(
       status: d.status as "in_sync" | "local_ahead" | "remote_changed" | "mismatch",
       recommendedAction: d.recommendedAction as "none" | "resync" | "inspect",
       shopifyDrifted: d.shopifyDrifted ?? false,
+      shopifyVariantIntegrity: d.shopifyVariantIntegrity ?? null,
       diffs: d.diffs ?? [],
       local: d.local,
       remote: d.remote,

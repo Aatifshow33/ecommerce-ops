@@ -25,6 +25,10 @@ import {
   ShopifyCredentialsMissingError,
   getShopifyProduct,
 } from "./shopify-client.js";
+import {
+  classifyShopifyVariantIntegrity,
+  type ShopifyVariantIntegrity,
+} from "../utils/shopify-variant-integrity.js";
 
 // Re-export so the route only needs one import
 export { ShopifyApiError, ShopifyCredentialsMissingError };
@@ -64,10 +68,12 @@ export interface ReconcileResult {
   productId: string;
   shopifyProductId: string;
   status: ReconcileStatus;
-  /** Suggested operator action derived from status */
+  /** Suggested operator action derived from status and local integrity */
   recommendedAction: RecommendedAction;
   /** true when the product was locally edited after the last successful sync */
   shopifyDrifted: boolean;
+  /** Local Shopify variant-persistence integrity status */
+  shopifyVariantIntegrity: ShopifyVariantIntegrity;
   diffs: FieldDiff[];
   /** ISO timestamp of when the remote fetch was performed */
   checkedAt: string;
@@ -113,8 +119,11 @@ export async function reconcileProduct(
   productId: string,
   shopifyConfig: ShopifyClientConfig
 ): Promise<ReconcileResult> {
-  // ── 1. Load local product ──────────────────────────────────────────────────
-  const product = await db.product.findUnique({ where: { id: productId } });
+  // ── 1. Load local product (include variants for integrity check) ──────────
+  const product = await db.product.findUnique({
+    where: { id: productId },
+    include: { variants: { select: { sku: true, shopifyVariantId: true } } },
+  });
   if (!product) {
     return Promise.reject(
       Object.assign(new Error("Product not found"), { notFound: true })
@@ -128,7 +137,14 @@ export async function reconcileProduct(
     );
   }
 
-  // ── 3. Compute local drift from WorkflowRun history ───────────────────────
+  // ── 3. Classify local variant-persistence integrity ───────────────────────
+  const shopifyVariantIntegrity = classifyShopifyVariantIntegrity(
+    product.shopifyProductId,
+    product.variants,
+    product.sku
+  );
+
+  // ── 4. Compute local drift from WorkflowRun history ───────────────────────
   // shopifyDrifted = true when product.updatedAt > completedAt of last successful sync.
   const lastSuccessRun = await db.workflowRun.findFirst({
     where: {
@@ -146,19 +162,19 @@ export async function reconcileProduct(
     lastSuccessRun?.completedAt
   );
 
-  // ── 4. Fetch remote state (read-only Shopify GET) ─────────────────────────
+  // ── 5. Fetch remote state (read-only Shopify GET) ─────────────────────────
   const remoteProduct = await getShopifyProduct(shopifyConfig, product.shopifyProductId);
 
   const checkedAt = new Date().toISOString();
 
-  // ── 5. Normalize fields for comparison ────────────────────────────────────
+  // ── 6. Normalize fields for comparison ────────────────────────────────────
   const localPrice  = normalizePrice(product.targetPrice);
   const remotePrice = normalizePrice(remoteProduct.firstVariantPrice);
   // product_type: treat null and "" as equivalent (we publish null as "")
   const localType  = product.category ?? "";
   const remoteType = remoteProduct.productType ?? "";
 
-  // ── 6. Field-level diffs ──────────────────────────────────────────────────
+  // ── 7. Field-level diffs ──────────────────────────────────────────────────
   const diffs: FieldDiff[] = [];
 
   if (product.title !== remoteProduct.title) {
@@ -186,7 +202,7 @@ export async function reconcileProduct(
     });
   }
 
-  // ── 7. Derive status + recommended action ─────────────────────────────────
+  // ── 8. Derive status + recommended action ─────────────────────────────────
   const hasDiffs = diffs.length > 0;
 
   let status: ReconcileStatus;
@@ -206,7 +222,14 @@ export async function reconcileProduct(
     recommendedAction = "inspect";
   }
 
-  // ── 8. Build snapshots for operator visibility ────────────────────────────
+  // Override: local integrity debt always warrants a resync even when fields appear in_sync.
+  const hasIntegrityDebt =
+    shopifyVariantIntegrity !== null && shopifyVariantIntegrity !== "ok";
+  if (hasIntegrityDebt && recommendedAction === "none") {
+    recommendedAction = "resync";
+  }
+
+  // ── 9. Build snapshots for operator visibility ────────────────────────────
   const local: ReconcileLocalSnapshot = {
     title: product.title,
     price: localPrice,
@@ -228,6 +251,7 @@ export async function reconcileProduct(
     status,
     recommendedAction,
     shopifyDrifted,
+    shopifyVariantIntegrity,
     diffs,
     checkedAt,
     local,

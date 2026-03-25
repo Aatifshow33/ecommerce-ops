@@ -72,6 +72,19 @@ function ReconcileDisplay({
       {hint && (
         <span className="text-[9px] text-[#555a75] italic">{hint}</span>
       )}
+      {(result.shopifyVariantIntegrity === "no_variant_row" ||
+        result.shopifyVariantIntegrity === "missing_shopify_variant_id") && (
+        <span
+          className="text-[9px] text-yellow-400/80"
+          title={
+            result.shopifyVariantIntegrity === "no_variant_row"
+              ? "No local variant row — resync to restore variant linking"
+              : "Variant row exists but shopifyVariantId is missing — resync to restore"
+          }
+        >
+          ⚠ variant unlinked
+        </span>
+      )}
     </div>
   );
 }
