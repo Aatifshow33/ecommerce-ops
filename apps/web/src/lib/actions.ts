@@ -14,6 +14,8 @@ import { mapCheckReconcileApiData } from "./reconcile-map";
 import {
   ReconcileResponseDataSchema,
   summarizeReconcileContractIssues,
+  PublishResponseDataSchema,
+  ResyncResponseDataSchema,
 } from "@ecommerce-ops/shared";
 import type {
   ReconcileFieldDiff,
@@ -162,19 +164,19 @@ export async function publishProductAction(id: string): Promise<PublishResult> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
     });
-    const json = (await res.json()) as {
-      success: boolean;
-      error?: string;
-      data?: { shopifyProductId?: string; created?: boolean };
-    };
+    const json = (await res.json()) as { success: boolean; error?: string; data?: unknown };
     if (!json.success) {
       return { error: json.error ?? "Publish failed" };
+    }
+    const parsed = PublishResponseDataSchema.safeParse(json.data);
+    if (!parsed.success) {
+      return { error: "Publish response does not match expected contract" };
     }
     revalidatePath("/products");
     return {
       success: true,
-      shopifyProductId: json.data?.shopifyProductId ?? "",
-      created: json.data?.created ?? false,
+      shopifyProductId: parsed.data.shopifyProductId,
+      created: parsed.data.created,
     };
   } catch {
     return { error: "API unavailable — is the server running?" };
@@ -191,18 +193,18 @@ export async function resyncProductAction(id: string): Promise<ResyncResult> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
     });
-    const json = (await res.json()) as {
-      success: boolean;
-      error?: string;
-      data?: { shopifyProductId?: string };
-    };
+    const json = (await res.json()) as { success: boolean; error?: string; data?: unknown };
     if (!json.success) {
       return { error: json.error ?? "Resync failed" };
+    }
+    const parsed = ResyncResponseDataSchema.safeParse(json.data);
+    if (!parsed.success) {
+      return { error: "Resync response does not match expected contract" };
     }
     revalidatePath("/products");
     return {
       success: true,
-      shopifyProductId: json.data?.shopifyProductId ?? "",
+      shopifyProductId: parsed.data.shopifyProductId,
     };
   } catch {
     return { error: "API unavailable — is the server running?" };

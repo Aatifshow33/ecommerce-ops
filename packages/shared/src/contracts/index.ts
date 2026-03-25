@@ -176,6 +176,24 @@ export const ReconcileResponseDataSchema = z.object({
 });
 export type ReconcileResponseData = z.infer<typeof ReconcileResponseDataSchema>;
 
+// ─── Publish / Resync ─────────────────────────────────────────────────────────
+
+/** Shape of the Shopify-ID fields returned by POST /api/products/:id/publish */
+export const PublishResponseDataSchema = z.object({
+  shopifyProductId: z.string(),
+  shopifyVariantId: z.string().nullable(),
+  /** true when a new Shopify product was created; false when an existing one was updated */
+  created: z.boolean(),
+});
+export type PublishResponseData = z.infer<typeof PublishResponseDataSchema>;
+
+/** Shape of the Shopify-ID fields returned by POST /api/products/:id/resync */
+export const ResyncResponseDataSchema = z.object({
+  shopifyProductId: z.string(),
+  shopifyVariantId: z.string().nullable(),
+});
+export type ResyncResponseData = z.infer<typeof ResyncResponseDataSchema>;
+
 // ─── Reconcile contract failure ───────────────────────────────────────────────
 
 /** Stable error code emitted at both API and web boundaries when the reconcile response fails schema validation. */

@@ -7,6 +7,8 @@ import {
   UpdateProductSchema,
   ReconcileResponseDataSchema,
   summarizeReconcileContractIssues,
+  PublishResponseDataSchema,
+  ResyncResponseDataSchema,
 } from "@ecommerce-ops/shared";
 import { paginated, ok, err } from "../../lib/response.js";
 import {
@@ -223,14 +225,23 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
           shopifyConfig
         );
 
-        return reply.status(200).send(
-          ok({
-            product: result.product,
-            shopifyProductId: result.shopifyProductId,
-            shopifyVariantId: result.shopifyVariantId,
-            created: result.created,
-          })
-        );
+        const publishPayload = {
+          product: result.product,
+          shopifyProductId: result.shopifyProductId,
+          shopifyVariantId: result.shopifyVariantId,
+          created: result.created,
+        };
+        const publishValidated = PublishResponseDataSchema.safeParse(publishPayload);
+        if (!publishValidated.success) {
+          fastify.log.error(
+            { issues: publishValidated.error.issues, productId: request.params.id },
+            "Publish result failed contract validation"
+          );
+          return reply.status(500).send(
+            err("Internal contract error — publish result shape mismatch")
+          );
+        }
+        return reply.status(200).send(ok(publishPayload));
       } catch (e) {
         if ((e as { notFound?: boolean }).notFound) {
           return reply.status(404).send(err("Product not found"));
@@ -287,13 +298,22 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
           shopifyConfig
         );
 
-        return reply.status(200).send(
-          ok({
-            product: result.product,
-            shopifyProductId: result.shopifyProductId,
-            shopifyVariantId: result.shopifyVariantId,
-          })
-        );
+        const resyncPayload = {
+          product: result.product,
+          shopifyProductId: result.shopifyProductId,
+          shopifyVariantId: result.shopifyVariantId,
+        };
+        const resyncValidated = ResyncResponseDataSchema.safeParse(resyncPayload);
+        if (!resyncValidated.success) {
+          fastify.log.error(
+            { issues: resyncValidated.error.issues, productId: request.params.id },
+            "Resync result failed contract validation"
+          );
+          return reply.status(500).send(
+            err("Internal contract error — resync result shape mismatch")
+          );
+        }
+        return reply.status(200).send(ok(resyncPayload));
       } catch (e) {
         if ((e as { notFound?: boolean }).notFound) {
           return reply.status(404).send(err("Product not found"));
