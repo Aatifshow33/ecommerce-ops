@@ -503,4 +503,80 @@ const SUCCESS_BASE = {
     "J13: generic error → isContractViolation must be false");
 }
 
-console.log("✓ reconcile-web-contract: 60/60 assertions passed");
+// ── K: Phase 56 — status tokens, warningTooltip, errorToneClass ──────────────
+
+// K1–K3: deriveVariantIntegrityUiState warningTooltip per integrity value
+assert.ok(
+  typeof deriveVariantIntegrityUiState("no_variant_row").warningTooltip === "string" &&
+    deriveVariantIntegrityUiState("no_variant_row").warningTooltip!.length > 0,
+  "K1: no_variant_row → warningTooltip must be a non-empty string"
+);
+assert.ok(
+  typeof deriveVariantIntegrityUiState("missing_shopify_variant_id").warningTooltip === "string" &&
+    deriveVariantIntegrityUiState("missing_shopify_variant_id").warningTooltip!.length > 0,
+  "K2: missing_shopify_variant_id → warningTooltip must be a non-empty string"
+);
+assert.equal(
+  deriveVariantIntegrityUiState("ok").warningTooltip,
+  null,
+  "K3: ok integrity → warningTooltip must be null"
+);
+
+// K4–K6: deriveReconcileCheckUiState success path surfaces status display tokens
+{
+  const state = deriveReconcileCheckUiState({
+    ...SUCCESS_BASE,
+    status: "in_sync",
+    recommendedAction: "none",
+    shopifyVariantIntegrity: "ok",
+  });
+  assert.ok(
+    state.kind === "success" && typeof state.statusIcon === "string" && state.statusIcon.length > 0,
+    "K4: in_sync success → statusIcon must be a non-empty string"
+  );
+  assert.ok(
+    state.kind === "success" && state.statusLabel === "in sync",
+    "K5: in_sync success → statusLabel must be 'in sync'"
+  );
+  assert.ok(
+    state.kind === "success" && state.statusColor.includes("green"),
+    "K6: in_sync success → statusColor must reference the green palette"
+  );
+}
+
+// K7: success debt path → warningTooltip propagated into state
+{
+  const state = deriveReconcileCheckUiState({
+    ...SUCCESS_BASE,
+    status: "in_sync",
+    recommendedAction: "resync",
+    shopifyVariantIntegrity: "no_variant_row",
+  });
+  assert.ok(
+    state.kind === "success" && typeof state.warningTooltip === "string" && state.warningTooltip.length > 0,
+    "K7: debt+resync → warningTooltip in success state must be a non-empty string"
+  );
+}
+
+// K8–K9: deriveReconcileCheckUiState error path surfaces errorToneClass
+{
+  const contractState = deriveReconcileCheckUiState({
+    error: "Reconcile response does not match expected contract",
+    code: "RECONCILE_CONTRACT_VIOLATION",
+  });
+  assert.ok(
+    contractState.kind === "error" && contractState.errorToneClass.includes("orange"),
+    "K8: contract violation → errorToneClass must reference the orange palette"
+  );
+}
+{
+  const genericState = deriveReconcileCheckUiState({
+    error: "API unavailable — is the server running?",
+  });
+  assert.ok(
+    genericState.kind === "error" && genericState.errorToneClass.includes("red"),
+    "K9: generic error → errorToneClass must reference the red palette"
+  );
+}
+
+console.log("✓ reconcile-web-contract: 69/69 assertions passed");

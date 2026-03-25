@@ -81,6 +81,8 @@ export interface VariantIntegrityUiState {
   hasIntegrityDebt: boolean;
   /** True when the operator must see the variant-unlinked warning. */
   showVariantUnlinkedWarning: boolean;
+  /** Tooltip text for the variant-unlinked warning, or null when there is no debt. */
+  warningTooltip: string | null;
 }
 
 /**
@@ -92,12 +94,24 @@ export interface VariantIntegrityUiState {
 export function deriveVariantIntegrityUiState(
   integrity: ShopifyVariantIntegrity | undefined
 ): VariantIntegrityUiState {
-  const showVariantUnlinkedWarning =
-    integrity === "no_variant_row" ||
-    integrity === "missing_shopify_variant_id";
+  if (integrity === "no_variant_row") {
+    return {
+      hasIntegrityDebt: true,
+      showVariantUnlinkedWarning: true,
+      warningTooltip: "No local variant row — resync to restore variant linking",
+    };
+  }
+  if (integrity === "missing_shopify_variant_id") {
+    return {
+      hasIntegrityDebt: true,
+      showVariantUnlinkedWarning: true,
+      warningTooltip: "Variant row exists but shopifyVariantId is missing — resync to restore",
+    };
+  }
   return {
-    hasIntegrityDebt: showVariantUnlinkedWarning,
-    showVariantUnlinkedWarning,
+    hasIntegrityDebt: false,
+    showVariantUnlinkedWarning: false,
+    warningTooltip: null,
   };
 }
 
@@ -111,6 +125,20 @@ export function shouldShowVariantUnlinkedWarning(
 ): boolean {
   return deriveVariantIntegrityUiState(integrity).showVariantUnlinkedWarning;
 }
+
+/**
+ * Internal mapping from ReconcileStatus to display tokens.
+ * Kept here so ProductPublishButton only renders — it never decides colors/labels.
+ */
+const STATUS_META: Record<
+  ReconcileStatus,
+  { icon: string; label: string; color: string }
+> = {
+  in_sync:        { icon: "✓", label: "in sync",         color: "text-green-500/70" },
+  local_ahead:    { icon: "△", label: "local ahead",     color: "text-blue-400/80"  },
+  remote_changed: { icon: "⚡", label: "Shopify changed", color: "text-orange-400"   },
+  mismatch:       { icon: "⚠", label: "mismatch",        color: "text-orange-400"   },
+};
 
 /**
  * Operator-facing action hints shown below the reconcile status line.
@@ -198,16 +226,21 @@ export type ReconcileCheckUiState =
   | { kind: "idle" }
   | {
       kind: "success";
-      /** For STATUS_META lookup in ReconcileDisplay. */
-      status: ReconcileStatus;
       diffs: ReconcileFieldDiff[];
-      shopifyVariantIntegrity: ShopifyVariantIntegrity;
       /** Pre-computed from deriveReconcileOperatorState. */
       recommendedAction: RecommendedAction;
       actionHint: string | null;
       showVariantUnlinkedWarning: boolean;
+      /** Tooltip for the variant-unlinked warning, or null when no debt. */
+      warningTooltip: string | null;
       hasIntegrityDebt: boolean;
       isNoActionState: boolean;
+      /** Reconcile status icon character (e.g. "✓", "△"). */
+      statusIcon: string;
+      /** Operator-readable status label (e.g. "in sync"). */
+      statusLabel: string;
+      /** Tailwind color class for the status line (e.g. "text-green-500/70"). */
+      statusColor: string;
     }
   | {
       kind: "error";
@@ -216,6 +249,8 @@ export type ReconcileCheckUiState =
       /** Pre-computed from deriveReconcileErrorUiState. */
       errorMessage: string;
       isContractViolation: boolean;
+      /** Tailwind color class for the error line. */
+      errorToneClass: string;
     };
 
 /**
@@ -242,19 +277,24 @@ export function deriveReconcileCheckUiState(
       errorTitle: result.error,
       errorMessage,
       isContractViolation,
+      errorToneClass: isContractViolation ? "text-orange-400/70" : "text-red-400/60",
     };
   }
   const { actionHint, showVariantUnlinkedWarning, hasIntegrityDebt, isNoActionState, recommendedAction } =
     deriveReconcileOperatorState(result);
+  const { warningTooltip } = deriveVariantIntegrityUiState(result.shopifyVariantIntegrity);
+  const { icon: statusIcon, label: statusLabel, color: statusColor } = STATUS_META[result.status];
   return {
     kind: "success",
-    status: result.status,
     diffs: result.diffs,
-    shopifyVariantIntegrity: result.shopifyVariantIntegrity,
     recommendedAction,
     actionHint,
     showVariantUnlinkedWarning,
+    warningTooltip,
     hasIntegrityDebt,
     isNoActionState,
+    statusIcon,
+    statusLabel,
+    statusColor,
   };
 }

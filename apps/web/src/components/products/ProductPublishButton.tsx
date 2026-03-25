@@ -36,24 +36,15 @@ function formatDate(iso: string): string {
 
 // ── Reconcile display sub-component ──────────────────────────────────────────
 
-const STATUS_META = {
-  in_sync:        { icon: "✓", label: "in sync",              color: "text-green-500/70" },
-  local_ahead:    { icon: "△", label: "local ahead",          color: "text-blue-400/80"  },
-  remote_changed: { icon: "⚡", label: "Shopify changed",      color: "text-orange-400"   },
-  mismatch:       { icon: "⚠", label: "mismatch",             color: "text-orange-400"   },
-} as const;
-
 function ReconcileDisplay({
   state,
 }: {
   state: Extract<ReconcileCheckUiState, { kind: "success" }>;
 }) {
-  const meta = STATUS_META[state.status];
-
   return (
     <div className="flex flex-col gap-0.5 pt-0.5">
-      <span className={`text-[9px] font-medium ${meta.color}`}>
-        {meta.icon} {meta.label}
+      <span className={`text-[9px] font-medium ${state.statusColor}`}>
+        {state.statusIcon} {state.statusLabel}
       </span>
       {state.diffs.map((d) => (
         <span
@@ -73,11 +64,7 @@ function ReconcileDisplay({
       {state.showVariantUnlinkedWarning && (
         <span
           className="text-[9px] text-yellow-400/80"
-          title={
-            state.shopifyVariantIntegrity === "no_variant_row"
-              ? "No local variant row — resync to restore variant linking"
-              : "Variant row exists but shopifyVariantId is missing — resync to restore"
-          }
+          title={state.warningTooltip ?? undefined}
         >
           ⚠ variant unlinked
         </span>
@@ -203,18 +190,17 @@ export function ProductPublishButton({
             last sync failed
           </span>
         )}
-        {deriveVariantIntegrityUiState(shopifyVariantIntegrity).showVariantUnlinkedWarning && (
-          <span
-            className="rounded bg-yellow-900/30 px-1 py-0.5 text-[9px] font-medium text-yellow-400"
-            title={
-              shopifyVariantIntegrity === "no_variant_row"
-                ? "No local variant row — resync to restore variant linking"
-                : "Variant row exists but shopifyVariantId is missing — resync to restore"
-            }
-          >
-            variant unlinked
-          </span>
-        )}
+        {(() => {
+          const integ = deriveVariantIntegrityUiState(shopifyVariantIntegrity);
+          return integ.showVariantUnlinkedWarning ? (
+            <span
+              className="rounded bg-yellow-900/30 px-1 py-0.5 text-[9px] font-medium text-yellow-400"
+              title={integ.warningTooltip ?? undefined}
+            >
+              variant unlinked
+            </span>
+          ) : null;
+        })()}
         <button
           onClick={handleResync}
           disabled={isPending || isReconciling}
@@ -232,7 +218,7 @@ export function ProductPublishButton({
         {/* Reconcile result */}
         {reconcileCheckState.kind === "error" && (
           <span
-            className={`text-[9px] ${reconcileCheckState.isContractViolation ? "text-orange-400/70" : "text-red-400/60"}`}
+            className={`text-[9px] ${reconcileCheckState.errorToneClass}`}
             title={reconcileCheckState.errorTitle}
           >
             {reconcileCheckState.errorMessage}
