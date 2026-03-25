@@ -16,6 +16,10 @@
  */
 
 import { PrismaClient } from "@prisma/client";
+import {
+  classifyShopifyVariantIntegrity,
+  type ShopifyVariantIntegrity,
+} from "../lib/utils/shopify-variant-integrity.js";
 
 const prisma = new PrismaClient({ log: ["warn", "error"] });
 
@@ -39,29 +43,20 @@ async function main(): Promise<void> {
     sku: string;
     title: string;
     shopifyProductId: string;
-    issue: "no_variant_row" | "missing_shopify_variant_id";
+    issue: Exclude<ShopifyVariantIntegrity, "ok" | null>;
   };
 
   const debt: Row[] = [];
 
   for (const p of products) {
-    const matchingVariant = p.variants.find((v) => v.sku === p.sku);
-
-    if (!matchingVariant) {
+    const integrity = classifyShopifyVariantIntegrity(p.shopifyProductId, p.variants, p.sku);
+    if (integrity !== null && integrity !== "ok") {
       debt.push({
         productId: p.id,
         sku: p.sku,
         title: p.title,
         shopifyProductId: p.shopifyProductId!,
-        issue: "no_variant_row",
-      });
-    } else if (!matchingVariant.shopifyVariantId) {
-      debt.push({
-        productId: p.id,
-        sku: p.sku,
-        title: p.title,
-        shopifyProductId: p.shopifyProductId!,
-        issue: "missing_shopify_variant_id",
+        issue: integrity,
       });
     }
   }

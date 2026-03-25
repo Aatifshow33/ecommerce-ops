@@ -20,6 +20,7 @@ import {
 } from "../../lib/services/publish-service.js";
 import { reconcileProduct, ReconcileGateError, isShopifyDrifted } from "../../lib/services/reconcile-service.js";
 import { requireShopifyConfig } from "../../lib/services/shopify-client.js";
+import { classifyShopifyVariantIntegrity } from "../../lib/utils/shopify-variant-integrity.js";
 
 /** Products with grossMarginTarget below this threshold are flagged as low-margin. */
 const LOW_MARGIN_THRESHOLD = 0.3;
@@ -111,16 +112,11 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
         lastSuccessAt
       );
 
-      // Variant persistence integrity: only meaningful for Shopify-linked products.
-      const variantForSku = p.variants.find((v) => v.sku === p.sku);
-      const shopifyVariantIntegrity: "ok" | "no_variant_row" | "missing_shopify_variant_id" | null =
-        p.shopifyProductId === null
-          ? null
-          : variantForSku === undefined
-          ? "no_variant_row"
-          : variantForSku.shopifyVariantId === null
-          ? "missing_shopify_variant_id"
-          : "ok";
+      const shopifyVariantIntegrity = classifyShopifyVariantIntegrity(
+        p.shopifyProductId,
+        p.variants,
+        p.sku
+      );
 
       return {
         ...p,
