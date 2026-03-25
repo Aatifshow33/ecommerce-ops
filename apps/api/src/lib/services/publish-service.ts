@@ -266,6 +266,13 @@ export async function resyncProduct(
     after: { resyncAttempt: true },
   });
 
+  // Look up the persisted Shopify variant ID so the update targets the exact
+  // variant rather than relying on Shopify's positional single-variant matching.
+  const variantRow = await db.productVariant.findFirst({
+    where: { productId: product.id, sku: product.sku },
+    select: { shopifyVariantId: true },
+  });
+
   const payload = {
     title: product.title,
     sku: product.sku,
@@ -280,7 +287,8 @@ export async function resyncProduct(
     const result = await updateShopifyProduct(
       shopifyConfig,
       product.shopifyProductId!,
-      payload
+      payload,
+      variantRow?.shopifyVariantId ?? null
     );
 
     // Persist shopifyVariantId update if it changed — non-fatal if no variant row.

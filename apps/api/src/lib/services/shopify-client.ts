@@ -171,11 +171,18 @@ export async function createShopifyProduct(
  * Update an existing Shopify product by its numeric Shopify product ID.
  * Returns updated Shopify product and first variant IDs.
  * Throws ShopifyApiError on non-2xx response.
+ *
+ * Single-variant contract: this function always sends exactly one variant.
+ * Pass shopifyVariantId when known so Shopify targets the exact variant
+ * by ID rather than relying on positional matching. If not provided the
+ * update falls back to Shopify's default single-variant matching, which
+ * is only safe when the remote product has exactly one variant.
  */
 export async function updateShopifyProduct(
   config: ShopifyClientConfig,
   shopifyProductId: string,
-  payload: ShopifyProductPayload
+  payload: ShopifyProductPayload,
+  shopifyVariantId?: string | null
 ): Promise<ShopifyPublishResult> {
   return shopifyFetch(config, "PUT", `/products/${shopifyProductId}.json`, {
     product: {
@@ -187,6 +194,10 @@ export async function updateShopifyProduct(
       status: "active",
       variants: [
         {
+          // Include the variant ID when known to explicitly target the correct
+          // variant. Omitting it relies on Shopify's positional matching, which
+          // is ambiguous if the product has more than one variant on the remote.
+          ...(shopifyVariantId ? { id: shopifyVariantId } : {}),
           sku: payload.sku,
           price: payload.price,
         },
