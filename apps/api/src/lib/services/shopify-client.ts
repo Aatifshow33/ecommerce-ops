@@ -256,6 +256,29 @@ export async function getShopifyProduct(
 }
 
 /**
+ * Format a thrown value into a stable operator-facing error message suitable
+ * for WorkflowRun.errorMessage and audit log entries.
+ *
+ * Rules:
+ *   - ShopifyApiError + object/array shopifyErrors → "<message> — <JSON>"
+ *   - ShopifyApiError + string shopifyErrors        → "<message> — <string>"
+ *   - ShopifyApiError + null/undefined shopifyErrors → "<message>" only
+ *   - ordinary Error                                → e.message
+ *   - non-Error thrown value                        → String(e)
+ */
+export function formatShopifyError(e: unknown): string {
+  if (e instanceof ShopifyApiError) {
+    const { shopifyErrors } = e;
+    if (shopifyErrors == null) return e.message;
+    if (typeof shopifyErrors === "string") {
+      return shopifyErrors.length > 0 ? `${e.message} — ${shopifyErrors}` : e.message;
+    }
+    return `${e.message} — ${JSON.stringify(shopifyErrors)}`;
+  }
+  return e instanceof Error ? e.message : String(e);
+}
+
+/**
  * Validate that Shopify credentials are present.
  * Returns a ShopifyClientConfig or throws ShopifyCredentialsMissingError.
  */

@@ -23,6 +23,7 @@ import {
   type ShopifyClientConfig,
   ShopifyApiError,
   ShopifyCredentialsMissingError,
+  formatShopifyError,
   createShopifyProduct,
   updateShopifyProduct,
 } from "./shopify-client.js";
@@ -198,15 +199,7 @@ export async function publishProduct(
     };
   } catch (e) {
     // ── 6b. Failure: product unchanged, log, rethrow ─────────────────────────
-    // Include shopifyErrors in the message so WorkflowRun/audit records carry
-    // the full Shopify context (e.g. validation field errors on 422), not just
-    // the status code. Route still returns the sanitized 502 response.
-    const errorMessage =
-      e instanceof ShopifyApiError
-        ? `${e.message} — ${JSON.stringify(e.shopifyErrors)}`
-        : e instanceof Error
-        ? e.message
-        : String(e);
+    const errorMessage = formatShopifyError(e);
 
     await writeAudit({
       db,
@@ -325,15 +318,7 @@ export async function resyncProduct(
     };
   } catch (e) {
     // ── 6b. Failure: product unchanged, log, rethrow ──────────────────────────
-    // Include shopifyErrors in the message so WorkflowRun/audit records carry
-    // the full Shopify context (e.g. validation field errors on 422), not just
-    // the status code. Route still returns the sanitized 502 response.
-    const errorMessage =
-      e instanceof ShopifyApiError
-        ? `${e.message} — ${JSON.stringify(e.shopifyErrors)}`
-        : e instanceof Error
-        ? e.message
-        : String(e);
+    const errorMessage = formatShopifyError(e);
 
     await writeAudit({
       db,
