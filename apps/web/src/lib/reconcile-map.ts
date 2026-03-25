@@ -97,3 +97,42 @@ export const ACTION_HINT_MAP = {
   resync: "Push local changes to Shopify",
   inspect: "Review diffs before resyncing",
 } as const;
+
+/**
+ * Canonical operator-facing state derived from a mapped reconcile result.
+ * Single source of truth for warning visibility, action hints, and no-action truth
+ * in the web UI layer.
+ */
+export interface ReconcileOperatorState {
+  recommendedAction: RecommendedAction;
+  /** Operator-visible action hint text, or null when no hint should appear. */
+  actionHint: string | null;
+  /** True when integrity debt exists and the operator must see the unlinked warning. */
+  showVariantUnlinkedWarning: boolean;
+  /** True when shopifyVariantIntegrity represents unresolved debt (same as showVariantUnlinkedWarning; explicit for callsite clarity). */
+  hasIntegrityDebt: boolean;
+  /** True only when recommendedAction is "none" AND there is no integrity debt — i.e. genuinely nothing for the operator to do. */
+  isNoActionState: boolean;
+}
+
+/**
+ * Derives the canonical operator-facing state from a mapped reconcile result.
+ * Consumed by ReconcileDisplay in ProductPublishButton.
+ */
+export function deriveReconcileOperatorState(
+  result: Pick<ReconcileMappedData, "recommendedAction" | "shopifyVariantIntegrity">
+): ReconcileOperatorState {
+  const showVariantUnlinkedWarning = shouldShowVariantUnlinkedWarning(
+    result.shopifyVariantIntegrity
+  );
+  const hasIntegrityDebt = showVariantUnlinkedWarning;
+  const actionHint = ACTION_HINT_MAP[result.recommendedAction];
+  const isNoActionState = result.recommendedAction === "none" && !showVariantUnlinkedWarning;
+  return {
+    recommendedAction: result.recommendedAction,
+    actionHint,
+    showVariantUnlinkedWarning,
+    hasIntegrityDebt,
+    isNoActionState,
+  };
+}

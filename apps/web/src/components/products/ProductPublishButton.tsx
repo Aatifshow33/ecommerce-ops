@@ -9,7 +9,7 @@ import {
 } from "../../lib/actions";
 import {
   shouldShowVariantUnlinkedWarning,
-  ACTION_HINT_MAP,
+  deriveReconcileOperatorState,
 } from "../../lib/reconcile-map";
 import type { LastPublishRun } from "../../lib/api";
 
@@ -42,15 +42,13 @@ const STATUS_META = {
   mismatch:       { icon: "⚠", label: "mismatch",             color: "text-orange-400"   },
 } as const;
 
-const ACTION_HINT = ACTION_HINT_MAP;
-
 function ReconcileDisplay({
   result,
 }: {
   result: Extract<import("../../lib/actions").CheckReconcileResult, { success: true }>;
 }) {
   const meta = STATUS_META[result.status];
-  const hint = ACTION_HINT[result.recommendedAction];
+  const { actionHint, showVariantUnlinkedWarning } = deriveReconcileOperatorState(result);
 
   return (
     <div className="flex flex-col gap-0.5 pt-0.5">
@@ -69,10 +67,10 @@ function ReconcileDisplay({
           <span className="text-orange-400/80">{d.remote}</span>
         </span>
       ))}
-      {hint && (
-        <span className="text-[9px] text-[#555a75] italic">{hint}</span>
+      {actionHint && (
+        <span className="text-[9px] text-[#555a75] italic">{actionHint}</span>
       )}
-      {shouldShowVariantUnlinkedWarning(result.shopifyVariantIntegrity) && (
+      {showVariantUnlinkedWarning && (
         <span
           className="text-[9px] text-yellow-400/80"
           title={

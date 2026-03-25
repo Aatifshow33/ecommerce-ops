@@ -20,6 +20,7 @@ import {
   mapCheckReconcileApiData,
   shouldShowVariantUnlinkedWarning,
   ACTION_HINT_MAP,
+  deriveReconcileOperatorState,
 } from "../reconcile-map";
 import { ReconcileResponseDataSchema } from "@ecommerce-ops/shared";
 
@@ -230,4 +231,70 @@ assert.equal(
     "schema must reject a payload missing shopifyProductId");
 }
 
-console.log("✓ reconcile-web-contract: 20/20 assertions passed");
+// ── F: deriveReconcileOperatorState canonical operator-state matrix ───────────
+
+// F1–F3: debt + recommendedAction "resync"
+{
+  const state = deriveReconcileOperatorState({
+    recommendedAction: "resync",
+    shopifyVariantIntegrity: "no_variant_row",
+  });
+  assert.equal(state.showVariantUnlinkedWarning, true,
+    "F1: debt+resync → showVariantUnlinkedWarning must be true");
+  assert.ok(
+    typeof state.actionHint === "string" && state.actionHint.length > 0,
+    "F2: debt+resync → actionHint must be non-empty");
+  assert.equal(state.isNoActionState, false,
+    "F3: debt+resync → isNoActionState must be false");
+}
+
+// F4–F6: debt + recommendedAction "inspect"
+{
+  const state = deriveReconcileOperatorState({
+    recommendedAction: "inspect",
+    shopifyVariantIntegrity: "missing_shopify_variant_id",
+  });
+  assert.equal(state.showVariantUnlinkedWarning, true,
+    "F4: debt+inspect → showVariantUnlinkedWarning must be true");
+  assert.ok(
+    typeof state.actionHint === "string" && state.actionHint.length > 0,
+    "F5: debt+inspect → actionHint must reflect inspect path (non-empty)");
+  assert.equal(state.isNoActionState, false,
+    "F6: debt+inspect → isNoActionState must be false");
+}
+
+// F7–F9: clean integrity (ok) + recommendedAction "none"
+{
+  const state = deriveReconcileOperatorState({
+    recommendedAction: "none",
+    shopifyVariantIntegrity: "ok",
+  });
+  assert.equal(state.showVariantUnlinkedWarning, false,
+    "F7: clean+none → showVariantUnlinkedWarning must be false");
+  assert.equal(state.actionHint, null,
+    "F8: clean+none → actionHint must be null");
+  assert.equal(state.isNoActionState, true,
+    "F9: clean+none → isNoActionState must be true");
+}
+
+// F10: clean integrity (ok) + recommendedAction "resync" — no false warning from action name alone
+{
+  const state = deriveReconcileOperatorState({
+    recommendedAction: "resync",
+    shopifyVariantIntegrity: "ok",
+  });
+  assert.equal(state.showVariantUnlinkedWarning, false,
+    "F10: clean integrity+resync → showVariantUnlinkedWarning must be false (warning driven by integrity, not action)");
+}
+
+// F11: null integrity (not Shopify-linked or absent) treated as clean
+{
+  const state = deriveReconcileOperatorState({
+    recommendedAction: "none",
+    shopifyVariantIntegrity: null,
+  });
+  assert.equal(state.showVariantUnlinkedWarning, false,
+    "F11: null integrity → showVariantUnlinkedWarning must be false");
+}
+
+console.log("✓ reconcile-web-contract: 31/31 assertions passed");
