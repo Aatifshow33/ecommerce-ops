@@ -10,6 +10,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { mapCheckReconcileApiData } from "./reconcile-map";
 
 const API_URL =
   (typeof process !== "undefined" && process.env["API_URL"]) ||
@@ -260,19 +261,7 @@ export async function checkReconciliationAction(
     if (!json.success) {
       return { error: json.error ?? "Reconcile check failed" };
     }
-    const d = json.data!;
-    return {
-      success: true,
-      status: d.status as "in_sync" | "local_ahead" | "remote_changed" | "mismatch",
-      recommendedAction: d.recommendedAction as "none" | "resync" | "inspect",
-      shopifyDrifted: d.shopifyDrifted ?? false,
-      shopifyVariantIntegrity: d.shopifyVariantIntegrity ?? null,
-      diffs: d.diffs ?? [],
-      local: d.local,
-      remote: d.remote,
-      checkedAt: d.checkedAt ?? "",
-      shopifyProductId: d.shopifyProductId ?? "",
-    };
+    return mapCheckReconcileApiData(json.data!);
   } catch {
     return { error: "API unavailable — is the server running?" };
   }

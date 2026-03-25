@@ -7,6 +7,10 @@ import {
   checkReconciliationAction,
   type CheckReconcileResult,
 } from "../../lib/actions";
+import {
+  shouldShowVariantUnlinkedWarning,
+  ACTION_HINT_MAP,
+} from "../../lib/reconcile-map";
 import type { LastPublishRun } from "../../lib/api";
 
 interface Props {
@@ -38,11 +42,7 @@ const STATUS_META = {
   mismatch:       { icon: "⚠", label: "mismatch",             color: "text-orange-400"   },
 } as const;
 
-const ACTION_HINT = {
-  none:    null,
-  resync:  "Push local changes to Shopify",
-  inspect: "Review diffs before resyncing",
-} as const;
+const ACTION_HINT = ACTION_HINT_MAP;
 
 function ReconcileDisplay({
   result,
@@ -72,8 +72,7 @@ function ReconcileDisplay({
       {hint && (
         <span className="text-[9px] text-[#555a75] italic">{hint}</span>
       )}
-      {(result.shopifyVariantIntegrity === "no_variant_row" ||
-        result.shopifyVariantIntegrity === "missing_shopify_variant_id") && (
+      {shouldShowVariantUnlinkedWarning(result.shopifyVariantIntegrity) && (
         <span
           className="text-[9px] text-yellow-400/80"
           title={
@@ -205,8 +204,7 @@ export function ProductPublishButton({
             last sync failed
           </span>
         )}
-        {(shopifyVariantIntegrity === "no_variant_row" ||
-          shopifyVariantIntegrity === "missing_shopify_variant_id") && (
+        {shouldShowVariantUnlinkedWarning(shopifyVariantIntegrity) && (
           <span
             className="rounded bg-yellow-900/30 px-1 py-0.5 text-[9px] font-medium text-yellow-400"
             title={

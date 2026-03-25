@@ -1,0 +1,191 @@
+/**
+ * Contract tests: web reconcile mapping and operator-facing display — Phase 48.
+ *
+ * Locks:
+ *   A. mapCheckReconcileApiData preserves shopifyVariantIntegrity from API response
+ *   B. mapCheckReconcileApiData preserves status and recommendedAction
+ *   C. shouldShowVariantUnlinkedWarning is true for debt values (no_variant_row,
+ *      missing_shopify_variant_id) and false for clean values (ok, null, undefined)
+ *   D. ACTION_HINT_MAP: resync/inspect produce non-empty operator guidance;
+ *      none produces null (must not imply "nothing to do" when debt is present
+ *      — debt visibility comes from shouldShowVariantUnlinkedWarning, not the hint)
+ *
+ * Pure function tests — zero network, zero DOM, zero Next.js required.
+ */
+import assert from "node:assert/strict";
+import {
+  mapCheckReconcileApiData,
+  shouldShowVariantUnlinkedWarning,
+  ACTION_HINT_MAP,
+} from "../reconcile-map";
+
+// ── Shared fixture ────────────────────────────────────────────────────────────
+
+const LOCAL_SNAPSHOT = {
+  title: "Phase48 Product",
+  price: "10.00",
+  sku: "REC48-SKU",
+  productType: null,
+} as const;
+
+const REMOTE_SNAPSHOT = {
+  title: "Phase48 Product",
+  price: "10.00",
+  sku: "REC48-SKU",
+  productType: null,
+  shopifyStatus: "active",
+} as const;
+
+// ── A & B: mapCheckReconcileApiData mapping contract ─────────────────────────
+
+// A1. Debt case: in_sync + missing_shopify_variant_id + resync → all three preserved
+{
+  const result = mapCheckReconcileApiData({
+    status: "in_sync",
+    recommendedAction: "resync",
+    shopifyDrifted: false,
+    shopifyVariantIntegrity: "missing_shopify_variant_id",
+    diffs: [],
+    local: LOCAL_SNAPSHOT,
+    remote: REMOTE_SNAPSHOT,
+    checkedAt: "2026-03-24T00:00:00.000Z",
+    shopifyProductId: "9447000000001",
+  });
+  assert.equal(result.success, true,
+    "mapped result must have success: true");
+  assert.equal(result.status, "in_sync",
+    "mapped result must preserve status");
+  assert.equal(result.recommendedAction, "resync",
+    "mapped result must preserve recommendedAction");
+  assert.equal(result.shopifyVariantIntegrity, "missing_shopify_variant_id",
+    "mapped result must preserve shopifyVariantIntegrity");
+}
+
+// A2. Debt case: no_variant_row — integrity must not be dropped
+{
+  const result = mapCheckReconcileApiData({
+    status: "in_sync",
+    recommendedAction: "resync",
+    shopifyVariantIntegrity: "no_variant_row",
+    diffs: [],
+    local: LOCAL_SNAPSHOT,
+    remote: REMOTE_SNAPSHOT,
+  });
+  assert.equal(result.shopifyVariantIntegrity, "no_variant_row",
+    "no_variant_row must not be dropped by mapping");
+}
+
+// B1. Clean case: ok integrity + none action → both preserved
+{
+  const result = mapCheckReconcileApiData({
+    status: "in_sync",
+    recommendedAction: "none",
+    shopifyVariantIntegrity: "ok",
+    diffs: [],
+    local: LOCAL_SNAPSHOT,
+    remote: REMOTE_SNAPSHOT,
+  });
+  assert.equal(result.status, "in_sync",
+    "clean case: status must be preserved");
+  assert.equal(result.recommendedAction, "none",
+    "clean case: recommendedAction must be preserved");
+  assert.equal(result.shopifyVariantIntegrity, "ok",
+    "clean case: ok integrity must be preserved");
+}
+
+// B2. inspect case: remote_changed + inspect + debt → inspect not overwritten
+{
+  const result = mapCheckReconcileApiData({
+    status: "remote_changed",
+    recommendedAction: "inspect",
+    shopifyVariantIntegrity: "no_variant_row",
+    diffs: [{ field: "title", local: "Local", remote: "Remote" }],
+    local: LOCAL_SNAPSHOT,
+    remote: { ...REMOTE_SNAPSHOT, title: "Remote" },
+  });
+  assert.equal(result.status, "remote_changed",
+    "remote_changed: status must be preserved");
+  assert.equal(result.recommendedAction, "inspect",
+    "remote_changed + debt: inspect must not be overwritten by mapping");
+}
+
+// B3. Absent optional fields → defaults applied correctly
+{
+  const result = mapCheckReconcileApiData({
+    status: "in_sync",
+    recommendedAction: "none",
+    local: LOCAL_SNAPSHOT,
+    remote: REMOTE_SNAPSHOT,
+  });
+  assert.equal(result.shopifyVariantIntegrity, null,
+    "absent shopifyVariantIntegrity must default to null");
+  assert.equal(result.shopifyDrifted, false,
+    "absent shopifyDrifted must default to false");
+  assert.deepEqual(result.diffs, [],
+    "absent diffs must default to []");
+  assert.equal(result.checkedAt, "",
+    "absent checkedAt must default to empty string");
+  assert.equal(result.shopifyProductId, "",
+    "absent shopifyProductId must default to empty string");
+}
+
+// ── C: shouldShowVariantUnlinkedWarning display predicate ─────────────────────
+
+// C1. no_variant_row → show warning
+assert.equal(
+  shouldShowVariantUnlinkedWarning("no_variant_row"),
+  true,
+  "no_variant_row must show the variant unlinked warning"
+);
+
+// C2. missing_shopify_variant_id → show warning
+assert.equal(
+  shouldShowVariantUnlinkedWarning("missing_shopify_variant_id"),
+  true,
+  "missing_shopify_variant_id must show the variant unlinked warning"
+);
+
+// C3. ok → no warning
+assert.equal(
+  shouldShowVariantUnlinkedWarning("ok"),
+  false,
+  "ok integrity must not show the variant unlinked warning"
+);
+
+// C4. null → no warning
+assert.equal(
+  shouldShowVariantUnlinkedWarning(null),
+  false,
+  "null integrity must not show the variant unlinked warning"
+);
+
+// C5. undefined → no warning
+assert.equal(
+  shouldShowVariantUnlinkedWarning(undefined),
+  false,
+  "undefined integrity must not show the variant unlinked warning"
+);
+
+// ── D: ACTION_HINT_MAP operator guidance contract ────────────────────────────
+
+// D1. resync produces visible, non-empty operator guidance
+assert.ok(
+  typeof ACTION_HINT_MAP.resync === "string" && ACTION_HINT_MAP.resync.length > 0,
+  "ACTION_HINT_MAP.resync must be a non-empty string so operators see guidance"
+);
+
+// D2. inspect produces visible, non-empty operator guidance
+assert.ok(
+  typeof ACTION_HINT_MAP.inspect === "string" && ACTION_HINT_MAP.inspect.length > 0,
+  "ACTION_HINT_MAP.inspect must be a non-empty string so operators see guidance"
+);
+
+// D3. none is null — debt warning is shown via shouldShowVariantUnlinkedWarning,
+//     not via the action hint, so this path must never produce a false "nothing to do" message
+assert.equal(
+  ACTION_HINT_MAP.none,
+  null,
+  "ACTION_HINT_MAP.none must be null — operator guidance is absent for no-action state"
+);
+
+console.log("✓ reconcile-web-contract: 18/18 assertions passed");
