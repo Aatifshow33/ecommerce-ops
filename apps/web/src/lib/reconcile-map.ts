@@ -73,18 +73,41 @@ export function mapCheckReconcileApiData(d: {
   };
 }
 
+/** Canonical presentation state for a variant integrity value. */
+export interface VariantIntegrityUiState {
+  /** True when shopifyVariantIntegrity represents unresolved debt. */
+  hasIntegrityDebt: boolean;
+  /** True when the operator must see the variant-unlinked warning. */
+  showVariantUnlinkedWarning: boolean;
+}
+
 /**
- * Returns true when the integrity value represents unresolved debt that
- * the operator must see as a warning. Used by ReconcileDisplay and the
- * published-product badge in ProductPublishButton.
+ * Derives the canonical presentation state for a variant integrity value.
+ * Single owner of the "is this debt the operator must see?" decision.
+ * Used by deriveReconcileOperatorState (reconcile result path) and the
+ * published-product badge path in ProductPublishButton.
+ */
+export function deriveVariantIntegrityUiState(
+  integrity: ShopifyVariantIntegrity | undefined
+): VariantIntegrityUiState {
+  const showVariantUnlinkedWarning =
+    integrity === "no_variant_row" ||
+    integrity === "missing_shopify_variant_id";
+  return {
+    hasIntegrityDebt: showVariantUnlinkedWarning,
+    showVariantUnlinkedWarning,
+  };
+}
+
+/**
+ * Returns true when the integrity value represents unresolved debt.
+ * Thin wrapper around deriveVariantIntegrityUiState for callsites that
+ * only need the boolean.
  */
 export function shouldShowVariantUnlinkedWarning(
   integrity: ShopifyVariantIntegrity | undefined
 ): boolean {
-  return (
-    integrity === "no_variant_row" ||
-    integrity === "missing_shopify_variant_id"
-  );
+  return deriveVariantIntegrityUiState(integrity).showVariantUnlinkedWarning;
 }
 
 /**
@@ -122,10 +145,9 @@ export interface ReconcileOperatorState {
 export function deriveReconcileOperatorState(
   result: Pick<ReconcileMappedData, "recommendedAction" | "shopifyVariantIntegrity">
 ): ReconcileOperatorState {
-  const showVariantUnlinkedWarning = shouldShowVariantUnlinkedWarning(
+  const { showVariantUnlinkedWarning, hasIntegrityDebt } = deriveVariantIntegrityUiState(
     result.shopifyVariantIntegrity
   );
-  const hasIntegrityDebt = showVariantUnlinkedWarning;
   const actionHint = ACTION_HINT_MAP[result.recommendedAction];
   const isNoActionState = result.recommendedAction === "none" && !showVariantUnlinkedWarning;
   return {

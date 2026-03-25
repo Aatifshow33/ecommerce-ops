@@ -21,6 +21,7 @@ import {
   shouldShowVariantUnlinkedWarning,
   ACTION_HINT_MAP,
   deriveReconcileOperatorState,
+  deriveVariantIntegrityUiState,
 } from "../reconcile-map";
 import { ReconcileResponseDataSchema } from "@ecommerce-ops/shared";
 
@@ -297,4 +298,43 @@ assert.equal(
     "F11: null integrity → showVariantUnlinkedWarning must be false");
 }
 
-console.log("✓ reconcile-web-contract: 31/31 assertions passed");
+// ── G: deriveVariantIntegrityUiState canonical integrity presentation helper ──
+
+// G1–G2: no_variant_row is debt
+{
+  const state = deriveVariantIntegrityUiState("no_variant_row");
+  assert.equal(state.hasIntegrityDebt, true,
+    "G1: no_variant_row → hasIntegrityDebt must be true");
+  assert.equal(state.showVariantUnlinkedWarning, true,
+    "G2: no_variant_row → showVariantUnlinkedWarning must be true");
+}
+
+// G3–G4: missing_shopify_variant_id is debt
+{
+  const state = deriveVariantIntegrityUiState("missing_shopify_variant_id");
+  assert.equal(state.hasIntegrityDebt, true,
+    "G3: missing_shopify_variant_id → hasIntegrityDebt must be true");
+  assert.equal(state.showVariantUnlinkedWarning, true,
+    "G4: missing_shopify_variant_id → showVariantUnlinkedWarning must be true");
+}
+
+// G5–G6: ok is clean
+{
+  const state = deriveVariantIntegrityUiState("ok");
+  assert.equal(state.hasIntegrityDebt, false,
+    "G5: ok → hasIntegrityDebt must be false");
+  assert.equal(state.showVariantUnlinkedWarning, false,
+    "G6: ok → showVariantUnlinkedWarning must be false");
+}
+
+// G7–G8: null/undefined is clean
+{
+  const stateNull = deriveVariantIntegrityUiState(null);
+  assert.equal(stateNull.hasIntegrityDebt, false,
+    "G7: null → hasIntegrityDebt must be false");
+  const stateUndef = deriveVariantIntegrityUiState(undefined);
+  assert.equal(stateUndef.showVariantUnlinkedWarning, false,
+    "G8: undefined → showVariantUnlinkedWarning must be false");
+}
+
+console.log("✓ reconcile-web-contract: 39/39 assertions passed");

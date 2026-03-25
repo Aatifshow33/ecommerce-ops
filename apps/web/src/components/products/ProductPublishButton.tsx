@@ -8,7 +8,7 @@ import {
   type CheckReconcileResult,
 } from "../../lib/actions";
 import {
-  shouldShowVariantUnlinkedWarning,
+  deriveVariantIntegrityUiState,
   deriveReconcileOperatorState,
 } from "../../lib/reconcile-map";
 import type { LastPublishRun } from "../../lib/api";
@@ -202,7 +202,7 @@ export function ProductPublishButton({
             last sync failed
           </span>
         )}
-        {shouldShowVariantUnlinkedWarning(shopifyVariantIntegrity) && (
+        {deriveVariantIntegrityUiState(shopifyVariantIntegrity).showVariantUnlinkedWarning && (
           <span
             className="rounded bg-yellow-900/30 px-1 py-0.5 text-[9px] font-medium text-yellow-400"
             title={
