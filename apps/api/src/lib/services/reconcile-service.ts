@@ -112,6 +112,47 @@ export function isShopifyDrifted(
   );
 }
 
+/**
+ * Derive reconcile status and recommended operator action from field-sync
+ * state and local variant-persistence integrity.
+ *
+ * `status` reflects field comparison truth only (hasDiffs / shopifyDrifted).
+ * `recommendedAction` is promoted from "none" to "resync" when local
+ * variant-persistence integrity debt exists — even when fields appear in_sync.
+ * Integrity debt never downgrades "inspect" to "resync".
+ */
+export function deriveReconcileOutcome(
+  hasDiffs: boolean,
+  shopifyDrifted: boolean,
+  shopifyVariantIntegrity: ShopifyVariantIntegrity
+): { status: ReconcileStatus; recommendedAction: RecommendedAction } {
+  let status: ReconcileStatus;
+  let recommendedAction: RecommendedAction;
+
+  if (!hasDiffs && !shopifyDrifted) {
+    status = "in_sync";
+    recommendedAction = "none";
+  } else if (!hasDiffs && shopifyDrifted) {
+    status = "local_ahead";
+    recommendedAction = "resync";
+  } else if (hasDiffs && !shopifyDrifted) {
+    status = "remote_changed";
+    recommendedAction = "inspect";
+  } else {
+    status = "mismatch";
+    recommendedAction = "inspect";
+  }
+
+  // Override: integrity debt promotes "none" → "resync". Never downgrades "inspect".
+  const hasIntegrityDebt =
+    shopifyVariantIntegrity !== null && shopifyVariantIntegrity !== "ok";
+  if (hasIntegrityDebt && recommendedAction === "none") {
+    recommendedAction = "resync";
+  }
+
+  return { status, recommendedAction };
+}
+
 // ── Service ───────────────────────────────────────────────────────────────────
 
 export async function reconcileProduct(
@@ -205,29 +246,11 @@ export async function reconcileProduct(
   // ── 8. Derive status + recommended action ─────────────────────────────────
   const hasDiffs = diffs.length > 0;
 
-  let status: ReconcileStatus;
-  let recommendedAction: RecommendedAction;
-
-  if (!hasDiffs && !shopifyDrifted) {
-    status = "in_sync";
-    recommendedAction = "none";
-  } else if (!hasDiffs && shopifyDrifted) {
-    status = "local_ahead";
-    recommendedAction = "resync";
-  } else if (hasDiffs && !shopifyDrifted) {
-    status = "remote_changed";
-    recommendedAction = "inspect";
-  } else {
-    status = "mismatch";
-    recommendedAction = "inspect";
-  }
-
-  // Override: local integrity debt always warrants a resync even when fields appear in_sync.
-  const hasIntegrityDebt =
-    shopifyVariantIntegrity !== null && shopifyVariantIntegrity !== "ok";
-  if (hasIntegrityDebt && recommendedAction === "none") {
-    recommendedAction = "resync";
-  }
+  const { status, recommendedAction } = deriveReconcileOutcome(
+    hasDiffs,
+    shopifyDrifted,
+    shopifyVariantIntegrity
+  );
 
   // ── 9. Build snapshots for operator visibility ────────────────────────────
   const local: ReconcileLocalSnapshot = {
