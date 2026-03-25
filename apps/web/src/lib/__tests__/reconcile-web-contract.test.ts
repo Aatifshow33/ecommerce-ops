@@ -23,6 +23,7 @@ import {
   deriveReconcileOperatorState,
   deriveVariantIntegrityUiState,
   deriveReconcileErrorUiState,
+  deriveReconcileCheckUiState,
 } from "../reconcile-map";
 import {
   ReconcileResponseDataSchema,
@@ -412,4 +413,94 @@ assert.equal(
     "I4: generic error → message must be the stable generic fallback");
 }
 
-console.log("✓ reconcile-web-contract: 47/47 assertions passed");
+// ── J: deriveReconcileCheckUiState full reconcile-check presentation matrix ──
+
+// Shared base for success-path inputs
+const SUCCESS_BASE = {
+  success: true as const,
+  shopifyDrifted: false,
+  diffs: [] as { field: string; local: string; remote: string }[],
+  local: LOCAL_SNAPSHOT,
+  remote: REMOTE_SNAPSHOT,
+  checkedAt: "2026-03-25T00:00:00.000Z",
+  shopifyProductId: "sp-1",
+};
+
+// J1: null → idle
+{
+  const state = deriveReconcileCheckUiState(null);
+  assert.equal(state.kind, "idle",
+    "J1: null input → kind must be 'idle'");
+}
+
+// J2–J5: success debt + resync
+{
+  const state = deriveReconcileCheckUiState({
+    ...SUCCESS_BASE,
+    status: "in_sync",
+    recommendedAction: "resync",
+    shopifyVariantIntegrity: "no_variant_row",
+  });
+  assert.equal(state.kind, "success",
+    "J2: success result → kind must be 'success'");
+  assert.ok(state.kind === "success" && state.showVariantUnlinkedWarning,
+    "J3: debt+resync → showVariantUnlinkedWarning must be true");
+  assert.ok(state.kind === "success" && typeof state.actionHint === "string" && state.actionHint.length > 0,
+    "J4: debt+resync → actionHint must be non-empty");
+  assert.ok(state.kind === "success" && state.isNoActionState === false,
+    "J5: debt+resync → isNoActionState must be false");
+}
+
+// J6–J7: success clean + none
+{
+  const state = deriveReconcileCheckUiState({
+    ...SUCCESS_BASE,
+    status: "in_sync",
+    recommendedAction: "none",
+    shopifyVariantIntegrity: "ok",
+  });
+  assert.ok(state.kind === "success" && state.isNoActionState,
+    "J6: clean+none → isNoActionState must be true");
+  assert.ok(state.kind === "success" && !state.showVariantUnlinkedWarning,
+    "J7: clean+none → showVariantUnlinkedWarning must be false");
+}
+
+// J8–J9: success inspect + debt
+{
+  const state = deriveReconcileCheckUiState({
+    ...SUCCESS_BASE,
+    status: "remote_changed",
+    recommendedAction: "inspect",
+    shopifyVariantIntegrity: "missing_shopify_variant_id",
+    diffs: [{ field: "title", local: "A", remote: "B" }],
+  });
+  assert.ok(state.kind === "success" && state.showVariantUnlinkedWarning,
+    "J8: inspect+debt → showVariantUnlinkedWarning must be true");
+  assert.ok(state.kind === "success" && typeof state.actionHint === "string" && state.actionHint.length > 0,
+    "J9: inspect+debt → inspect actionHint must be non-empty");
+}
+
+// J10–J11: error contract violation
+{
+  const state = deriveReconcileCheckUiState({
+    error: "Reconcile response does not match expected contract",
+    code: "RECONCILE_CONTRACT_VIOLATION",
+  });
+  assert.equal(state.kind, "error",
+    "J10: error result → kind must be 'error'");
+  assert.ok(state.kind === "error" && state.isContractViolation,
+    "J11: contract violation → isContractViolation must be true");
+}
+
+// J12–J13: error generic (no code)
+{
+  const state = deriveReconcileCheckUiState({
+    error: "API unavailable — is the server running?",
+  });
+  assert.equal(state.kind, "error",
+    "J12: generic error → kind must be 'error'");
+  assert.ok(state.kind === "error" && !state.isContractViolation,
+    "J13: generic error → isContractViolation must be false");
+}
+
+console.log("✓ reconcile-web-contract: 60/60 assertions passed");

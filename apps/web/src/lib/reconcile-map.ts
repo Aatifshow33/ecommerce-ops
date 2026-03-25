@@ -189,3 +189,72 @@ export function deriveReconcileErrorUiState(result: {
     message: "remote check failed",
   };
 }
+
+/**
+ * Full reconcile-check presentation state for the web UI.
+ * Discriminated by `kind` so the component can branch once cleanly.
+ */
+export type ReconcileCheckUiState =
+  | { kind: "idle" }
+  | {
+      kind: "success";
+      /** For STATUS_META lookup in ReconcileDisplay. */
+      status: ReconcileStatus;
+      diffs: ReconcileFieldDiff[];
+      shopifyVariantIntegrity: ShopifyVariantIntegrity;
+      /** Pre-computed from deriveReconcileOperatorState. */
+      recommendedAction: RecommendedAction;
+      actionHint: string | null;
+      showVariantUnlinkedWarning: boolean;
+      hasIntegrityDebt: boolean;
+      isNoActionState: boolean;
+    }
+  | {
+      kind: "error";
+      /** Raw error string — used as tooltip title. */
+      errorTitle: string;
+      /** Pre-computed from deriveReconcileErrorUiState. */
+      errorMessage: string;
+      isContractViolation: boolean;
+    };
+
+/**
+ * Derives the full canonical reconcile-check presentation state.
+ * Composes deriveReconcileOperatorState (success path) and
+ * deriveReconcileErrorUiState (error path) into one seam.
+ * Accepts ReconcileMappedData | error shape | null to avoid a
+ * circular import with actions.ts.
+ */
+export function deriveReconcileCheckUiState(
+  result:
+    | ReconcileMappedData
+    | { error: string; code?: ReconcileContractErrorCode }
+    | null
+    | undefined
+): ReconcileCheckUiState {
+  if (result == null) {
+    return { kind: "idle" };
+  }
+  if ("error" in result) {
+    const { message: errorMessage, isContractViolation } = deriveReconcileErrorUiState(result);
+    return {
+      kind: "error",
+      errorTitle: result.error,
+      errorMessage,
+      isContractViolation,
+    };
+  }
+  const { actionHint, showVariantUnlinkedWarning, hasIntegrityDebt, isNoActionState, recommendedAction } =
+    deriveReconcileOperatorState(result);
+  return {
+    kind: "success",
+    status: result.status,
+    diffs: result.diffs,
+    shopifyVariantIntegrity: result.shopifyVariantIntegrity,
+    recommendedAction,
+    actionHint,
+    showVariantUnlinkedWarning,
+    hasIntegrityDebt,
+    isNoActionState,
+  };
+}

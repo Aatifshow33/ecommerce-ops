@@ -9,8 +9,8 @@ import {
 } from "../../lib/actions";
 import {
   deriveVariantIntegrityUiState,
-  deriveReconcileOperatorState,
-  deriveReconcileErrorUiState,
+  deriveReconcileCheckUiState,
+  type ReconcileCheckUiState,
 } from "../../lib/reconcile-map";
 import type { LastPublishRun } from "../../lib/api";
 
@@ -44,19 +44,18 @@ const STATUS_META = {
 } as const;
 
 function ReconcileDisplay({
-  result,
+  state,
 }: {
-  result: Extract<import("../../lib/actions").CheckReconcileResult, { success: true }>;
+  state: Extract<ReconcileCheckUiState, { kind: "success" }>;
 }) {
-  const meta = STATUS_META[result.status];
-  const { actionHint, showVariantUnlinkedWarning } = deriveReconcileOperatorState(result);
+  const meta = STATUS_META[state.status];
 
   return (
     <div className="flex flex-col gap-0.5 pt-0.5">
       <span className={`text-[9px] font-medium ${meta.color}`}>
         {meta.icon} {meta.label}
       </span>
-      {result.diffs.map((d) => (
+      {state.diffs.map((d) => (
         <span
           key={d.field}
           className="text-[9px] text-[#8b8fa8]"
@@ -68,14 +67,14 @@ function ReconcileDisplay({
           <span className="text-orange-400/80">{d.remote}</span>
         </span>
       ))}
-      {actionHint && (
-        <span className="text-[9px] text-[#555a75] italic">{actionHint}</span>
+      {state.actionHint && (
+        <span className="text-[9px] text-[#555a75] italic">{state.actionHint}</span>
       )}
-      {showVariantUnlinkedWarning && (
+      {state.showVariantUnlinkedWarning && (
         <span
           className="text-[9px] text-yellow-400/80"
           title={
-            result.shopifyVariantIntegrity === "no_variant_row"
+            state.shopifyVariantIntegrity === "no_variant_row"
               ? "No local variant row — resync to restore variant linking"
               : "Variant row exists but shopifyVariantId is missing — resync to restore"
           }
@@ -170,11 +169,7 @@ export function ProductPublishButton({
     const lastRunFailed = lastPublishRun?.status === "failed";
     // Sync button is prominent (orange border) when the operator should act
     const needsAction = shopifyDrifted || lastRunFailed;
-    const reconcileError: Extract<CheckReconcileResult, { error: string }> | null =
-      reconcileResult !== null && "error" in reconcileResult ? reconcileResult : null;
-    const reconcileErrorUiState = reconcileError
-      ? deriveReconcileErrorUiState(reconcileError)
-      : null;
+    const reconcileCheckState = deriveReconcileCheckUiState(reconcileResult);
     const syncBtnClass = needsAction
       ? "rounded border border-orange-500/50 px-2 py-0.5 text-[10px] font-medium text-orange-400 hover:border-orange-400 hover:text-orange-300 disabled:opacity-50"
       : "text-[10px] text-[#8b8fa8] hover:text-white disabled:opacity-50";
@@ -235,16 +230,16 @@ export function ProductPublishButton({
           {isReconciling ? "Checking…" : "Check Shopify"}
         </button>
         {/* Reconcile result */}
-        {reconcileError && reconcileErrorUiState && (
+        {reconcileCheckState.kind === "error" && (
           <span
-            className={`text-[9px] ${reconcileErrorUiState.isContractViolation ? "text-orange-400/70" : "text-red-400/60"}`}
-            title={reconcileError.error}
+            className={`text-[9px] ${reconcileCheckState.isContractViolation ? "text-orange-400/70" : "text-red-400/60"}`}
+            title={reconcileCheckState.errorTitle}
           >
-            {reconcileErrorUiState.message}
+            {reconcileCheckState.errorMessage}
           </span>
         )}
-        {reconcileResult && "success" in reconcileResult && (
-          <ReconcileDisplay result={reconcileResult} />
+        {reconcileCheckState.kind === "success" && (
+          <ReconcileDisplay state={reconcileCheckState} />
         )}
         {successLabel && (
           <span className="text-[10px] text-green-400">{successLabel}</span>
