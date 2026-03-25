@@ -9,7 +9,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsx src/lib/__tests__/drift-rule.test.ts && tsx src/lib/__tests__/schema-contracts.test.ts && tsx src/lib/__tests__/shopify-client-boundary.test.ts && tsx src/lib/__tests__/shopify-error-format.test.ts && tsx src/lib/__tests__/shopify-single-variant-contract.test.ts",
+    "test": "tsx src/lib/__tests__/drift-rule.test.ts && tsx src/lib/__tests__/schema-contracts.test.ts && tsx src/lib/__tests__/shopify-client-boundary.test.ts && tsx src/lib/__tests__/shopify-error-format.test.ts && tsx src/lib/__tests__/shopify-single-variant-contract.test.ts && tsx src/lib/__tests__/env-file-reader.test.ts",
     "verify:shopify-webhooks": "tsx src/scripts/verify-shopify-webhooks.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
