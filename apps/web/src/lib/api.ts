@@ -1,5 +1,5 @@
 /**
- * Minimal API client for the admin dashboard — Phase 5.
+ * Minimal API client for the admin dashboard — Phase 5, hardened Phase 59.
  *
  * Used by Next.js 14 server components to fetch data at request time.
  * Falls back gracefully when the API is unreachable so the dashboard
@@ -8,6 +8,9 @@
  * API_URL defaults to http://localhost:3001 and can be overridden via
  * the API_URL environment variable (server-side only — no NEXT_PUBLIC_ needed).
  */
+
+import { LastPublishRunSchema } from "@ecommerce-ops/shared";
+import type { LastPublishRunData } from "@ecommerce-ops/shared";
 
 const API_URL =
   (typeof process !== "undefined" && process.env["API_URL"]) ||
@@ -71,12 +74,8 @@ export interface CandidateSummary {
   source: string;
 }
 
-export interface LastPublishRun {
-  status: string;
-  completedAt: string | null;
-  errorMessage: string | null;
-  createdAt: string;
-}
+/** Canonical wire-format shape of a lastPublishRun entry — shared with API via @ecommerce-ops/shared. */
+export type LastPublishRun = LastPublishRunData;
 
 export interface ProductSummary {
   id: string;
@@ -115,9 +114,22 @@ export async function getCandidates(limit = 20) {
 }
 
 export async function getProducts(limit = 20) {
-  return fetchList<ProductSummary>("/api/products", {
+  const result = await fetchList<ProductSummary>("/api/products", {
     limit: String(limit),
   });
+  if (!result) return null;
+  return {
+    ...result,
+    items: result.items.map((item) => {
+      const parsed = LastPublishRunSchema.nullable().safeParse(item.lastPublishRun);
+      return {
+        ...item,
+        // If the field doesn't match the contract, fail safe to null rather than
+        // passing through an unvalidated shape that downstream renderers can't trust.
+        lastPublishRun: parsed.success ? parsed.data : null,
+      };
+    }),
+  };
 }
 
 export async function getOrders(limit = 20) {

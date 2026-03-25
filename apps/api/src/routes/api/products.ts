@@ -9,6 +9,7 @@ import {
   summarizeReconcileContractIssues,
   PublishResponseDataSchema,
   ResyncResponseDataSchema,
+  LastPublishRunSchema,
 } from "@ecommerce-ops/shared";
 import { paginated, ok, err } from "../../lib/response.js";
 import {
@@ -107,7 +108,29 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
     }
 
     const enrichedItems = items.map((p) => {
-      const lastPublishRun = lastPublishRunByProduct[p.id] ?? null;
+      const lastPublishRunRaw = lastPublishRunByProduct[p.id] ?? null;
+      let lastPublishRun: typeof lastPublishRunRaw = null;
+      if (lastPublishRunRaw !== null) {
+        // Convert Prisma Date fields to ISO strings for wire-format schema validation.
+        // JSON.stringify does the same conversion when sending the response, so the
+        // client always receives strings regardless of which branch is taken here.
+        const wireForValidation = {
+          status: lastPublishRunRaw.status,
+          completedAt: lastPublishRunRaw.completedAt?.toISOString() ?? null,
+          errorMessage: lastPublishRunRaw.errorMessage,
+          createdAt: lastPublishRunRaw.createdAt.toISOString(),
+        };
+        const validated = LastPublishRunSchema.safeParse(wireForValidation);
+        if (validated.success) {
+          lastPublishRun = lastPublishRunRaw;
+        } else {
+          fastify.log.warn(
+            { issues: validated.error.issues, productId: p.id },
+            "lastPublishRun failed contract validation — omitting from response"
+          );
+          // lastPublishRun stays null
+        }
+      }
       const lastSuccessAt = lastSuccessAtByProduct[p.id] ?? null;
 
       const shopifyDrifted = isShopifyDrifted(

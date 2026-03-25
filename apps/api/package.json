@@ -9,7 +9,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsx src/lib/__tests__/drift-rule.test.ts && tsx src/lib/__tests__/schema-contracts.test.ts && tsx src/lib/__tests__/shopify-client-boundary.test.ts && tsx src/lib/__tests__/shopify-error-format.test.ts && tsx src/lib/__tests__/shopify-single-variant-contract.test.ts && tsx src/lib/__tests__/env-file-reader.test.ts && tsx src/lib/__tests__/shopify-variant-integrity.test.ts && tsx src/lib/__tests__/reconcile-action-contract.test.ts && tsx src/lib/__tests__/reconcile-route-contract.test.ts && tsx src/lib/__tests__/publish-route-contract.test.ts",
+    "test": "tsx src/lib/__tests__/drift-rule.test.ts && tsx src/lib/__tests__/schema-contracts.test.ts && tsx src/lib/__tests__/shopify-client-boundary.test.ts && tsx src/lib/__tests__/shopify-error-format.test.ts && tsx src/lib/__tests__/shopify-single-variant-contract.test.ts && tsx src/lib/__tests__/env-file-reader.test.ts && tsx src/lib/__tests__/shopify-variant-integrity.test.ts && tsx src/lib/__tests__/reconcile-action-contract.test.ts && tsx src/lib/__tests__/reconcile-route-contract.test.ts && tsx src/lib/__tests__/publish-route-contract.test.ts && tsx src/lib/__tests__/products-last-publish-run-contract.test.ts",
     "verify:shopify-webhooks": "tsx src/scripts/verify-shopify-webhooks.ts",
     "audit:shopify-variant-integrity": "tsx src/scripts/audit-shopify-variant-integrity.ts",
     "repair:shopify-variant-integrity": "tsx src/scripts/repair-shopify-variant-integrity.ts",

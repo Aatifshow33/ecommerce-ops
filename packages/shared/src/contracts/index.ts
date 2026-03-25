@@ -194,6 +194,21 @@ export const ResyncResponseDataSchema = z.object({
 });
 export type ResyncResponseData = z.infer<typeof ResyncResponseDataSchema>;
 
+// ─── Product Summary: Last Publish Run ────────────────────────────────────────
+
+/**
+ * Shape of the lastPublishRun sub-object in the GET /api/products list response.
+ * Dates are serialised to ISO strings by JSON.stringify before reaching the web,
+ * so this schema uses z.string() for date fields.
+ */
+export const LastPublishRunSchema = z.object({
+  status: z.string(),
+  completedAt: z.string().nullable(),
+  errorMessage: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type LastPublishRunData = z.infer<typeof LastPublishRunSchema>;
+
 // ─── Reconcile contract failure ───────────────────────────────────────────────
 
 /** Stable error code emitted at both API and web boundaries when the reconcile response fails schema validation. */
