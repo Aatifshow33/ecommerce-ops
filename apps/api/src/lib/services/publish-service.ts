@@ -155,6 +155,9 @@ export async function publishProduct(
 
   // When updating an existing Shopify product, look up the persisted variant ID
   // so the update targets the exact variant — same contract as resyncProduct.
+  // If null (no ProductVariant row yet), updateShopifyProduct falls back to
+  // positional matching. This is intentional: the upsert on success will create
+  // the row so all subsequent updates use explicit targeting.
   const variantRow = isUpdate
     ? await db.productVariant.findFirst({
         where: { productId: product.id, sku: product.sku },
@@ -174,12 +177,24 @@ export async function publishProduct(
       data: { shopifyProductId: result.shopifyProductId },
     });
 
-    // Persist shopifyVariantId to the matching ProductVariant (by productId + sku).
-    // updateMany is a no-op if no variant with this SKU exists — intentionally non-fatal.
+    // Persist shopifyVariantId via upsert so it is always stored after a successful
+    // Shopify call — even when no ProductVariant row existed before (e.g. products
+    // that use product.sku as the single variant without a separate variant row).
+    // Without this, variantRow would always be null and every subsequent update
+    // would silently fall back to positional matching instead of explicit targeting.
+    //
+    // Positional fallback (null shopifyVariantId passed to updateShopifyProduct) is
+    // intentional only for the very first update before this row is created.
     if (result.shopifyVariantId) {
-      await db.productVariant.updateMany({
-        where: { productId: product.id, sku: product.sku },
-        data: { shopifyVariantId: result.shopifyVariantId },
+      await db.productVariant.upsert({
+        where: { sku: product.sku },
+        update: { shopifyVariantId: result.shopifyVariantId },
+        create: {
+          productId: product.id,
+          sku: product.sku,
+          shopifyVariantId: result.shopifyVariantId,
+          price: product.targetPrice!, // non-null: assertPublishReady gate ensures this
+        },
       });
     }
 
@@ -277,6 +292,9 @@ export async function resyncProduct(
 
   // Look up the persisted Shopify variant ID so the update targets the exact
   // variant rather than relying on Shopify's positional single-variant matching.
+  // If null (no ProductVariant row yet), updateShopifyProduct falls back to
+  // positional matching. The upsert on success creates the row so all future
+  // resyncs use explicit targeting instead.
   const variantRow = await db.productVariant.findFirst({
     where: { productId: product.id, sku: product.sku },
     select: { shopifyVariantId: true },
@@ -300,11 +318,19 @@ export async function resyncProduct(
       variantRow?.shopifyVariantId ?? null
     );
 
-    // Persist shopifyVariantId update if it changed — non-fatal if no variant row.
+    // Persist shopifyVariantId via upsert — same contract as publishProduct.
+    // Ensures variant row is created if missing so future resyncs can use
+    // explicit variant targeting rather than the positional fallback.
     if (result.shopifyVariantId) {
-      await db.productVariant.updateMany({
-        where: { productId: product.id, sku: product.sku },
-        data: { shopifyVariantId: result.shopifyVariantId },
+      await db.productVariant.upsert({
+        where: { sku: product.sku },
+        update: { shopifyVariantId: result.shopifyVariantId },
+        create: {
+          productId: product.id,
+          sku: product.sku,
+          shopifyVariantId: result.shopifyVariantId,
+          price: product.targetPrice!, // non-null: assertResyncReady gate ensures this
+        },
       });
     }
 
