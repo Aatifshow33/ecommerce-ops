@@ -11,6 +11,14 @@
 
 import { revalidatePath } from "next/cache";
 import { mapCheckReconcileApiData } from "./reconcile-map";
+import type {
+  ReconcileFieldDiff,
+  ReconcileLocalSnapshot,
+  ReconcileRemoteSnapshot,
+  ReconcileStatus,
+  RecommendedAction,
+  ShopifyVariantIntegrity,
+} from "@ecommerce-ops/shared";
 
 const API_URL =
   (typeof process !== "undefined" && process.env["API_URL"]) ||
@@ -198,34 +206,22 @@ export async function resyncProductAction(id: string): Promise<ResyncResult> {
 
 // ── Reconciliation ────────────────────────────────────────────────────────────
 
-export interface ReconcileFieldDiff {
-  field: string;
-  local: string;
-  remote: string;
-}
-
-export interface ReconcileLocalSnapshot {
-  title: string;
-  price: string | null;
-  sku: string;
-  productType: string | null;
-}
-
-export interface ReconcileRemoteSnapshot {
-  title: string;
-  price: string | null;
-  sku: string | null;
-  productType: string | null;
-  shopifyStatus: string;
-}
+// ReconcileFieldDiff, ReconcileLocalSnapshot, ReconcileRemoteSnapshot,
+// ReconcileStatus, RecommendedAction, and ShopifyVariantIntegrity are
+// canonical shared types from @ecommerce-ops/shared.
+export type {
+  ReconcileFieldDiff,
+  ReconcileLocalSnapshot,
+  ReconcileRemoteSnapshot,
+};
 
 export type CheckReconcileResult =
   | {
       success: true;
-      status: "in_sync" | "local_ahead" | "remote_changed" | "mismatch";
-      recommendedAction: "none" | "resync" | "inspect";
+      status: ReconcileStatus;
+      recommendedAction: RecommendedAction;
       shopifyDrifted: boolean;
-      shopifyVariantIntegrity: "ok" | "no_variant_row" | "missing_shopify_variant_id" | null;
+      shopifyVariantIntegrity: ShopifyVariantIntegrity;
       diffs: ReconcileFieldDiff[];
       local: ReconcileLocalSnapshot;
       remote: ReconcileRemoteSnapshot;
@@ -250,8 +246,8 @@ export async function checkReconciliationAction(
         status: string;
         recommendedAction: string;
         shopifyDrifted: boolean;
-        shopifyVariantIntegrity: "ok" | "no_variant_row" | "missing_shopify_variant_id" | null;
-        diffs: Array<{ field: string; local: string; remote: string }>;
+        shopifyVariantIntegrity: ShopifyVariantIntegrity;
+        diffs: ReconcileFieldDiff[];
         local: ReconcileLocalSnapshot;
         remote: ReconcileRemoteSnapshot;
         checkedAt: string;

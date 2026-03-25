@@ -6,21 +6,30 @@
  * without requiring Next.js infrastructure or a DOM environment.
  *
  * No "use server", no next/cache, no React — this file must stay pure.
+ *
+ * Phase 49: ShopifyVariantIntegrity, ReconcileStatus, RecommendedAction,
+ * ReconcileFieldDiff, ReconcileLocalSnapshot, and ReconcileRemoteSnapshot
+ * are now imported from @ecommerce-ops/shared (canonical shared definitions).
+ * Local duplicate type declarations have been removed.
  */
 
-export type ShopifyVariantIntegrity =
-  | "ok"
-  | "no_variant_row"
-  | "missing_shopify_variant_id"
-  | null;
+import type {
+  ShopifyVariantIntegrity,
+  ReconcileStatus,
+  RecommendedAction,
+  ReconcileFieldDiff,
+  ReconcileLocalSnapshot,
+  ReconcileRemoteSnapshot,
+} from "@ecommerce-ops/shared";
 
-export type ReconcileStatus =
-  | "in_sync"
-  | "local_ahead"
-  | "remote_changed"
-  | "mismatch";
-
-export type RecommendedAction = "none" | "resync" | "inspect";
+export type {
+  ShopifyVariantIntegrity,
+  ReconcileStatus,
+  RecommendedAction,
+  ReconcileFieldDiff,
+  ReconcileLocalSnapshot,
+  ReconcileRemoteSnapshot,
+};
 
 export interface ReconcileMappedData {
   success: true;
@@ -28,15 +37,9 @@ export interface ReconcileMappedData {
   recommendedAction: RecommendedAction;
   shopifyDrifted: boolean;
   shopifyVariantIntegrity: ShopifyVariantIntegrity;
-  diffs: Array<{ field: string; local: string; remote: string }>;
-  local: { title: string; price: string | null; sku: string; productType: string | null };
-  remote: {
-    title: string;
-    price: string | null;
-    sku: string | null;
-    productType: string | null;
-    shopifyStatus: string;
-  };
+  diffs: ReconcileFieldDiff[];
+  local: ReconcileLocalSnapshot;
+  remote: ReconcileRemoteSnapshot;
   checkedAt: string;
   shopifyProductId: string;
 }
@@ -50,15 +53,9 @@ export function mapCheckReconcileApiData(d: {
   recommendedAction: string;
   shopifyDrifted?: boolean;
   shopifyVariantIntegrity?: ShopifyVariantIntegrity;
-  diffs?: Array<{ field: string; local: string; remote: string }>;
-  local: { title: string; price: string | null; sku: string; productType: string | null };
-  remote: {
-    title: string;
-    price: string | null;
-    sku: string | null;
-    productType: string | null;
-    shopifyStatus: string;
-  };
+  diffs?: ReconcileFieldDiff[];
+  local: ReconcileLocalSnapshot;
+  remote: ReconcileRemoteSnapshot;
   checkedAt?: string;
   shopifyProductId?: string;
 }): ReconcileMappedData {

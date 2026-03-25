@@ -116,3 +116,47 @@ export const ApprovalDecisionSchema = z.object({
 });
 
 export type ApprovalDecision = z.infer<typeof ApprovalDecisionSchema>;
+
+// ─── Reconcile ────────────────────────────────────────────────────────────────
+
+export const ShopifyVariantIntegritySchema = z.enum([
+  "ok",
+  "no_variant_row",
+  "missing_shopify_variant_id",
+]).nullable();
+export type ShopifyVariantIntegrity = z.infer<typeof ShopifyVariantIntegritySchema>;
+
+export const ReconcileStatusSchema = z.enum([
+  "in_sync",
+  "local_ahead",
+  "remote_changed",
+  "mismatch",
+]);
+export type ReconcileStatus = z.infer<typeof ReconcileStatusSchema>;
+
+export const RecommendedActionSchema = z.enum(["none", "resync", "inspect"]);
+export type RecommendedAction = z.infer<typeof RecommendedActionSchema>;
+
+export const ReconcileFieldDiffSchema = z.object({
+  field: z.string(),
+  local: z.string(),
+  remote: z.string(),
+});
+export type ReconcileFieldDiff = z.infer<typeof ReconcileFieldDiffSchema>;
+
+export const ReconcileLocalSnapshotSchema = z.object({
+  title: z.string(),
+  price: z.string().nullable(),
+  sku: z.string(),
+  productType: z.string().nullable(),
+});
+export type ReconcileLocalSnapshot = z.infer<typeof ReconcileLocalSnapshotSchema>;
+
+export const ReconcileRemoteSnapshotSchema = z.object({
+  title: z.string(),
+  price: z.string().nullable(),
+  sku: z.string().nullable(),
+  productType: z.string().nullable(),
+  shopifyStatus: z.string(),
+});
+export type ReconcileRemoteSnapshot = z.infer<typeof ReconcileRemoteSnapshotSchema>;

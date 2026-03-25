@@ -10,11 +10,8 @@
  *   - product list API enrichment (Phase 43)
  */
 
-export type ShopifyVariantIntegrity =
-  | "ok"
-  | "no_variant_row"
-  | "missing_shopify_variant_id"
-  | null;
+import { type ShopifyVariantIntegrity } from "@ecommerce-ops/shared";
+export type { ShopifyVariantIntegrity };
 
 /**
  * Classify whether a Shopify-linked product has complete local variant persistence.

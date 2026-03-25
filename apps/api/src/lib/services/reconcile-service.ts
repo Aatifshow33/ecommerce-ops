@@ -20,49 +20,37 @@
 
 import type { PrismaClient } from "@prisma/client";
 import {
+  type ShopifyVariantIntegrity,
+  type ReconcileStatus,
+  type RecommendedAction,
+  type ReconcileFieldDiff,
+  type ReconcileLocalSnapshot,
+  type ReconcileRemoteSnapshot,
+} from "@ecommerce-ops/shared";
+import {
   type ShopifyClientConfig,
   ShopifyApiError,
   ShopifyCredentialsMissingError,
   getShopifyProduct,
 } from "./shopify-client.js";
-import {
-  classifyShopifyVariantIntegrity,
-  type ShopifyVariantIntegrity,
-} from "../utils/shopify-variant-integrity.js";
+import { classifyShopifyVariantIntegrity } from "../utils/shopify-variant-integrity.js";
 
 // Re-export so the route only needs one import
 export { ShopifyApiError, ShopifyCredentialsMissingError };
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export interface FieldDiff {
-  field: string;
-  local: string;
-  remote: string;
-}
-
-export type ReconcileStatus =
-  | "in_sync"        // all fields match, no local drift
-  | "local_ahead"    // no field diffs, but local was edited after last successful sync
-  | "remote_changed" // fields differ, no local drift — Shopify was changed externally
-  | "mismatch";      // fields differ AND local was edited — both sides have diverged
-
-export type RecommendedAction = "none" | "resync" | "inspect";
-
-export interface ReconcileLocalSnapshot {
-  title: string;
-  price: string | null;      // normalized 2dp, null if targetPrice not set
-  sku: string;
-  productType: string | null;
-}
-
-export interface ReconcileRemoteSnapshot {
-  title: string;
-  price: string | null;      // normalized 2dp, null if no variant
-  sku: string | null;
-  productType: string | null;
-  shopifyStatus: string;     // "active" | "draft" | "archived"
-}
+// ReconcileStatus, RecommendedAction, ReconcileFieldDiff, ReconcileLocalSnapshot,
+// ReconcileRemoteSnapshot, and ShopifyVariantIntegrity are imported from
+// @ecommerce-ops/shared — they are the canonical cross-boundary definitions.
+export type {
+  ReconcileStatus,
+  RecommendedAction,
+  ReconcileFieldDiff,
+  ReconcileLocalSnapshot,
+  ReconcileRemoteSnapshot,
+  ShopifyVariantIntegrity,
+};
 
 export interface ReconcileResult {
   productId: string;
@@ -74,7 +62,7 @@ export interface ReconcileResult {
   shopifyDrifted: boolean;
   /** Local Shopify variant-persistence integrity status */
   shopifyVariantIntegrity: ShopifyVariantIntegrity;
-  diffs: FieldDiff[];
+  diffs: ReconcileFieldDiff[];
   /** ISO timestamp of when the remote fetch was performed */
   checkedAt: string;
   local: ReconcileLocalSnapshot;
@@ -216,7 +204,7 @@ export async function reconcileProduct(
   const remoteType = remoteProduct.productType ?? "";
 
   // ── 7. Field-level diffs ──────────────────────────────────────────────────
-  const diffs: FieldDiff[] = [];
+  const diffs: ReconcileFieldDiff[] = [];
 
   if (product.title !== remoteProduct.title) {
     diffs.push({ field: "title", local: product.title, remote: remoteProduct.title });
