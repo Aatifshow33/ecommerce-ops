@@ -5,6 +5,7 @@ import {
   ProductFilterSchema,
   CreateProductSchema,
   UpdateProductSchema,
+  ReconcileResponseDataSchema,
 } from "@ecommerce-ops/shared";
 import { paginated, ok, err } from "../../lib/response.js";
 import {
@@ -344,7 +345,17 @@ const productsRoute: FastifyPluginAsync = async (fastify) => {
           request.params.id,
           shopifyConfig
         );
-        return reply.send(ok(result));
+        const validated = ReconcileResponseDataSchema.safeParse(result);
+        if (!validated.success) {
+          fastify.log.error(
+            { issues: validated.error.issues, productId: request.params.id },
+            "Reconcile result failed contract validation"
+          );
+          return reply.status(500).send(
+            err("Internal contract error — reconcile result shape mismatch")
+          );
+        }
+        return reply.send(ok(validated.data));
       } catch (e) {
         if ((e as { notFound?: boolean }).notFound) {
           return reply.status(404).send(err("Product not found"));

@@ -11,6 +11,9 @@
 
 import { revalidatePath } from "next/cache";
 import { mapCheckReconcileApiData } from "./reconcile-map";
+import {
+  ReconcileResponseDataSchema,
+} from "@ecommerce-ops/shared";
 import type {
   ReconcileFieldDiff,
   ReconcileLocalSnapshot,
@@ -257,7 +260,11 @@ export async function checkReconciliationAction(
     if (!json.success) {
       return { error: json.error ?? "Reconcile check failed" };
     }
-    return mapCheckReconcileApiData(json.data!);
+    const parsed = ReconcileResponseDataSchema.safeParse(json.data);
+    if (!parsed.success) {
+      return { error: "Reconcile response does not match expected contract" };
+    }
+    return mapCheckReconcileApiData(parsed.data);
   } catch {
     return { error: "API unavailable — is the server running?" };
   }

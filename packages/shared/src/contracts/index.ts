@@ -160,3 +160,18 @@ export const ReconcileRemoteSnapshotSchema = z.object({
   shopifyStatus: z.string(),
 });
 export type ReconcileRemoteSnapshot = z.infer<typeof ReconcileRemoteSnapshotSchema>;
+
+/** Full shape of the reconcile response data returned by GET /api/products/:id/reconcile */
+export const ReconcileResponseDataSchema = z.object({
+  productId: z.string(),
+  shopifyProductId: z.string(),
+  status: ReconcileStatusSchema,
+  recommendedAction: RecommendedActionSchema,
+  shopifyDrifted: z.boolean(),
+  shopifyVariantIntegrity: ShopifyVariantIntegritySchema,
+  diffs: z.array(ReconcileFieldDiffSchema),
+  checkedAt: z.string(),
+  local: ReconcileLocalSnapshotSchema,
+  remote: ReconcileRemoteSnapshotSchema,
+});
+export type ReconcileResponseData = z.infer<typeof ReconcileResponseDataSchema>;

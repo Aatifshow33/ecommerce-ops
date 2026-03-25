@@ -1,5 +1,6 @@
 /**
  * Contract tests: web reconcile mapping and operator-facing display — Phase 48.
+ * Phase 50 additions: E. ReconcileResponseDataSchema runtime boundary enforcement.
  *
  * Locks:
  *   A. mapCheckReconcileApiData preserves shopifyVariantIntegrity from API response
@@ -9,6 +10,8 @@
  *   D. ACTION_HINT_MAP: resync/inspect produce non-empty operator guidance;
  *      none produces null (must not imply "nothing to do" when debt is present
  *      — debt visibility comes from shouldShowVariantUnlinkedWarning, not the hint)
+ *   E. ReconcileResponseDataSchema rejects invalid shapes at the web boundary
+ *      (proves the schema is live; wiring is in checkReconciliationAction)
  *
  * Pure function tests — zero network, zero DOM, zero Next.js required.
  */
@@ -18,6 +21,7 @@ import {
   shouldShowVariantUnlinkedWarning,
   ACTION_HINT_MAP,
 } from "../reconcile-map";
+import { ReconcileResponseDataSchema } from "@ecommerce-ops/shared";
 
 // ── Shared fixture ────────────────────────────────────────────────────────────
 
@@ -188,4 +192,42 @@ assert.equal(
   "ACTION_HINT_MAP.none must be null — operator guidance is absent for no-action state"
 );
 
-console.log("✓ reconcile-web-contract: 18/18 assertions passed");
+// ── E: ReconcileResponseDataSchema runtime boundary enforcement ───────────────
+
+// E1. Schema rejects an invalid status enum value — proves enum constraint is live
+{
+  const result = ReconcileResponseDataSchema.safeParse({
+    productId: "prod-1",
+    shopifyProductId: "sp-1",
+    status: "not_a_real_status",
+    recommendedAction: "none",
+    shopifyDrifted: false,
+    shopifyVariantIntegrity: null,
+    diffs: [],
+    checkedAt: "2026-03-25T00:00:00.000Z",
+    local: { title: "T", price: "10.00", sku: "SKU1", productType: null },
+    remote: { title: "T", price: "10.00", sku: "SKU1", productType: null, shopifyStatus: "active" },
+  });
+  assert.equal(result.success, false,
+    "schema must reject an unrecognised status value");
+}
+
+// E2. Schema rejects a payload missing a required field — proves required field enforcement
+{
+  const result = ReconcileResponseDataSchema.safeParse({
+    productId: "prod-2",
+    // shopifyProductId intentionally omitted
+    status: "in_sync",
+    recommendedAction: "none",
+    shopifyDrifted: false,
+    shopifyVariantIntegrity: null,
+    diffs: [],
+    checkedAt: "2026-03-25T00:00:00.000Z",
+    local: { title: "T", price: "10.00", sku: "SKU2", productType: null },
+    remote: { title: "T", price: "10.00", sku: "SKU2", productType: null, shopifyStatus: "active" },
+  });
+  assert.equal(result.success, false,
+    "schema must reject a payload missing shopifyProductId");
+}
+
+console.log("✓ reconcile-web-contract: 20/20 assertions passed");
