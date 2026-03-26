@@ -1,0 +1,68 @@
+name: publish-guardrails
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/shared/src/contracts/index.ts"
+      - "apps/api/src/routes/api/products.ts"
+      - "apps/api/src/lib/__tests__/publish-*.test.ts"
+      - "apps/api/src/lib/__tests__/products-last-publish-run-*.test.ts"
+      - "apps/web/src/lib/actions.ts"
+      - "apps/web/src/lib/api.ts"
+      - "apps/web/src/lib/publish-operator-state.ts"
+      - "apps/web/src/components/products/ProductPublishButton.tsx"
+      - "apps/web/src/lib/__tests__/publish-*.test.ts"
+      - "apps/web/src/lib/__tests__/products-last-publish-run-*.test.ts"
+      - "docs/publish-guardrails.md"
+  pull_request:
+    paths:
+      - "packages/shared/src/contracts/index.ts"
+      - "apps/api/src/routes/api/products.ts"
+      - "apps/api/src/lib/__tests__/publish-*.test.ts"
+      - "apps/api/src/lib/__tests__/products-last-publish-run-*.test.ts"
+      - "apps/web/src/lib/actions.ts"
+      - "apps/web/src/lib/api.ts"
+      - "apps/web/src/lib/publish-operator-state.ts"
+      - "apps/web/src/components/products/ProductPublishButton.tsx"
+      - "apps/web/src/lib/__tests__/publish-*.test.ts"
+      - "apps/web/src/lib/__tests__/products-last-publish-run-*.test.ts"
+      - "docs/publish-guardrails.md"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared
+        working-directory: packages/shared
+        run: pnpm run build
+
+      - name: API — test
+        working-directory: apps/api
+        run: pnpm run test
+
+      - name: API — typecheck
+        working-directory: apps/api
+        run: pnpm run typecheck
+
+      - name: Web — test
+        working-directory: apps/web
+        run: pnpm run test
+
+      - name: Web — typecheck
+        working-directory: apps/web
+        run: pnpm run typecheck
