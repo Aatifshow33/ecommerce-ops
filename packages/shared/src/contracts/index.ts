@@ -212,6 +212,33 @@ export const LastPublishRunSchema = z.object({
 });
 export type LastPublishRunData = z.infer<typeof LastPublishRunSchema>;
 
+// ─── Product Summary (GET /api/products list item) ────────────────────────────
+
+/**
+ * Shape of a single item in the GET /api/products list response.
+ *
+ * grossMarginTarget intentionally omits min/max constraints — the API can auto-compute
+ * negative values (e.g. landed cost > price); the web classifies against LOW_MARGIN_THRESHOLD.
+ * Dates (updatedAt, lastSuccessfulPublishAt) are ISO strings after JSON serialization.
+ * supplier is optional because the Prisma include may return null for unlinked products.
+ */
+export const ProductSummarySchema = z.object({
+  id: z.string(),
+  sku: z.string(),
+  title: z.string(),
+  status: z.string(),
+  shopifyProductId: z.string().nullable(),
+  grossMarginTarget: z.number().nullable(),
+  targetPrice: z.string().nullable(),
+  updatedAt: z.string(),
+  lastPublishRun: LastPublishRunSchema.nullable(),
+  lastSuccessfulPublishAt: z.string().nullable(),
+  shopifyDrifted: z.boolean(),
+  shopifyVariantIntegrity: ShopifyVariantIntegritySchema,
+  supplier: z.object({ supplierName: z.string() }).nullable().optional(),
+});
+export type ProductSummaryData = z.infer<typeof ProductSummarySchema>;
+
 // ─── Reconcile contract failure ───────────────────────────────────────────────
 
 /** Stable error code emitted at both API and web boundaries when the reconcile response fails schema validation. */

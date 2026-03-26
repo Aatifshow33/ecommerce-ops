@@ -9,8 +9,8 @@
  * the API_URL environment variable (server-side only — no NEXT_PUBLIC_ needed).
  */
 
-import { LastPublishRunSchema } from "@ecommerce-ops/shared";
-import type { LastPublishRunData } from "@ecommerce-ops/shared";
+import { ProductSummarySchema } from "@ecommerce-ops/shared";
+import type { ProductSummaryData, LastPublishRunData } from "@ecommerce-ops/shared";
 
 const API_URL =
   (typeof process !== "undefined" && process.env["API_URL"]) ||
@@ -77,24 +77,8 @@ export interface CandidateSummary {
 /** Canonical wire-format shape of a lastPublishRun entry — shared with API via @ecommerce-ops/shared. */
 export type LastPublishRun = LastPublishRunData;
 
-export interface ProductSummary {
-  id: string;
-  sku: string;
-  title: string;
-  status: string;
-  shopifyProductId: string | null;
-  grossMarginTarget: number | null;
-  targetPrice: string | null;
-  updatedAt: string;
-  lastPublishRun: LastPublishRun | null;
-  /** completedAt of the most recent successful publish run */
-  lastSuccessfulPublishAt: string | null;
-  /** true when the product was modified locally after its last successful Shopify sync */
-  shopifyDrifted: boolean;
-  /** null = not Shopify-linked; "ok" = variant row + ID present; otherwise identifies the gap */
-  shopifyVariantIntegrity: "ok" | "no_variant_row" | "missing_shopify_variant_id" | null;
-  supplier?: { supplierName: string } | null;
-}
+/** Canonical wire-format shape of a product list item — shared with API via @ecommerce-ops/shared. */
+export type ProductSummary = ProductSummaryData;
 
 export interface OrderSummary {
   id: string;
@@ -114,23 +98,24 @@ export async function getCandidates(limit = 20) {
 }
 
 export async function getProducts(limit = 20) {
-  const result = await fetchList<ProductSummary>("/api/products", {
+  const result = await fetchList<unknown>("/api/products", {
     limit: String(limit),
   });
   if (!result) return null;
   return {
     ...result,
     items: result.items.map((item) => {
-      const parsed = LastPublishRunSchema.nullable().safeParse(item.lastPublishRun);
+      const parsed = ProductSummarySchema.safeParse(item);
       if (!parsed.success) {
-        // An invalid non-null lastPublishRun is a contract violation — throw so the
-        // caller sees a deterministic failure rather than a silent null that looks like
-        // "product has no publish runs".
+        // Any contract violation in the product summary shape is a data integrity error.
+        // Throw so the caller sees a deterministic failure rather than a silently
+        // corrupted product list item (wrong badge state, NaN margin, etc.).
+        const raw = item as { id?: unknown };
         throw new Error(
-          `lastPublishRun contract violation for product ${item.id}: ${parsed.error.issues.map((i) => i.message).join(", ")}`
+          `ProductSummary contract violation for product ${String(raw.id ?? "(unknown)")}: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(", ")}`
         );
       }
-      return { ...item, lastPublishRun: parsed.data };
+      return parsed.data;
     }),
   };
 }
