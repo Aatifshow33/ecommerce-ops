@@ -10,6 +10,7 @@ import {
   PublishResponseDataSchema,
   ResyncResponseDataSchema,
   LastPublishRunSchema,
+  LOW_MARGIN_THRESHOLD,
 } from "@ecommerce-ops/shared";
 import { paginated, ok, err } from "../../lib/response.js";
 import {
@@ -27,8 +28,6 @@ import { reconcileProduct, ReconcileGateError, isShopifyDrifted } from "../../li
 import { requireShopifyConfig } from "../../lib/services/shopify-client.js";
 import { classifyShopifyVariantIntegrity } from "../../lib/utils/shopify-variant-integrity.js";
 
-/** Products with grossMarginTarget below this threshold are flagged as low-margin. */
-const LOW_MARGIN_THRESHOLD = 0.3;
 
 const productsRoute: FastifyPluginAsync = async (fastify) => {
   // GET /api/products

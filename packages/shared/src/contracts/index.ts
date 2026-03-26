@@ -64,6 +64,9 @@ export const ProductFilterSchema = z.object({
 
 export type ProductFilter = z.infer<typeof ProductFilterSchema>;
 
+/** Canonical low-margin threshold — products with grossMarginTarget below this value are flagged. */
+export const LOW_MARGIN_THRESHOLD = 0.3;
+
 // ─── Orders ───────────────────────────────────────────────────────────────────
 
 export const OrderFilterSchema = z.object({

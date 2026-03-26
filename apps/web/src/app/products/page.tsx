@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { getProducts } from "../../lib/api";
+import { LOW_MARGIN_THRESHOLD } from "@ecommerce-ops/shared";
 import { CreateProductForm } from "../../components/products/CreateProductForm";
 import { ProductStatusSelect } from "../../components/products/ProductStatusSelect";
 import { ProductPublishButton } from "../../components/products/ProductPublishButton";
 
 export const dynamic = "force-dynamic";
-
-const LOW_MARGIN_THRESHOLD = 0.3;
 
 export default async function ProductsPage() {
   const result = await getProducts(50);
