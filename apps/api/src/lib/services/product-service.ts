@@ -25,6 +25,76 @@ function toDecimal(value: number | null | undefined): Prisma.Decimal | null {
   return new Prisma.Decimal(value);
 }
 
+// ── Gross-margin dispatch helpers ─────────────────────────────────────────────
+
+/**
+ * Resolve the grossMarginTarget value to persist on product CREATE.
+ *
+ * Explicit non-null value wins. Both null and undefined fall through to
+ * auto-compute from economics inputs. This preserves the invariant that
+ * a create request with null grossMarginTarget still gets a computed margin
+ * when landedCost and targetPrice are present.
+ */
+export function resolveCreateGrossMarginTarget(data: {
+  grossMarginTarget?: number | null;
+  landedCost?: number | null;
+  targetPrice?: number | null;
+}): number | null {
+  if (data.grossMarginTarget !== undefined && data.grossMarginTarget !== null) {
+    return data.grossMarginTarget;
+  }
+  return computeGrossMarginTarget(data.landedCost, data.targetPrice);
+}
+
+/**
+ * Resolve the grossMarginTarget value to patch on product UPDATE.
+ *
+ * Returns:
+ *   - `number | null` when an explicit grossMarginTarget is in the patch (null = store null)
+ *   - `number | null` when economics inputs changed (recomputed from merged values)
+ *   - `undefined` when neither override nor economics fields appear in the patch
+ *     (caller must NOT include grossMarginTarget in the update — preserve existing)
+ *
+ * Existing Prisma.Decimal values are converted through Number() before recompute,
+ * preserving the current merge behavior.
+ */
+export function resolveUpdateGrossMarginTarget(
+  data: {
+    grossMarginTarget?: number | null;
+    landedCost?: number | null;
+    targetPrice?: number | null;
+  },
+  existing: {
+    landedCost: Prisma.Decimal | null;
+    targetPrice: Prisma.Decimal | null;
+  }
+): number | null | undefined {
+  if (data.grossMarginTarget !== undefined) {
+    return data.grossMarginTarget ?? null;
+  }
+
+  const touchesEconomics =
+    data.landedCost !== undefined || data.targetPrice !== undefined;
+
+  if (!touchesEconomics) return undefined;
+
+  const newLandedCost =
+    data.landedCost !== undefined
+      ? data.landedCost
+      : existing.landedCost != null
+      ? Number(existing.landedCost)
+      : null;
+
+  const newTargetPrice =
+    data.targetPrice !== undefined
+      ? data.targetPrice
+      : existing.targetPrice != null
+      ? Number(existing.targetPrice)
+      : null;
+
+  return computeGrossMarginTarget(newLandedCost, newTargetPrice);
+}
+
 // ── Service functions ─────────────────────────────────────────────────────────
 
 /**
@@ -42,11 +112,7 @@ export async function createProduct(
   const targetPrice = toDecimal(data.targetPrice);
   const compareAtPrice = toDecimal(data.compareAtPrice);
 
-  // Prefer explicit value; fall back to computed provisional margin
-  const grossMarginTarget =
-    data.grossMarginTarget !== undefined && data.grossMarginTarget !== null
-      ? data.grossMarginTarget
-      : computeGrossMarginTarget(data.landedCost, data.targetPrice);
+  const grossMarginTarget = resolveCreateGrossMarginTarget(data);
 
   const record = await db.product.create({
     data: {
@@ -102,31 +168,7 @@ export async function updateProduct(
   const existing = await db.product.findUnique({ where: { id } });
   if (!existing) return null;
 
-  // Determine updated economics fields (use new value if provided, else existing)
-  const touchesEconomics =
-    data.landedCost !== undefined || data.targetPrice !== undefined;
-
-  const newLandedCost =
-    data.landedCost !== undefined
-      ? data.landedCost
-      : existing.landedCost != null
-      ? Number(existing.landedCost)
-      : null;
-
-  const newTargetPrice =
-    data.targetPrice !== undefined
-      ? data.targetPrice
-      : existing.targetPrice != null
-      ? Number(existing.targetPrice)
-      : null;
-
-  // Explicit override wins; recompute only when economics fields changed
-  const grossMarginTarget =
-    data.grossMarginTarget !== undefined
-      ? (data.grossMarginTarget ?? null)
-      : touchesEconomics
-      ? computeGrossMarginTarget(newLandedCost, newTargetPrice)
-      : undefined; // undefined = don't include in update
+  const grossMarginTarget = resolveUpdateGrossMarginTarget(data, existing);
 
   // Use the "unchecked" update input so FK scalars (candidateId, supplierId)
   // can be assigned directly without requiring the nested relation syntax.
