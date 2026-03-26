@@ -59,7 +59,7 @@ export interface ShopifyOrderPayload {
 
 // ── Status mapping ────────────────────────────────────────────────────────────
 
-function mapFinancialStatus(s: string | null | undefined): FinancialStatus {
+export function mapFinancialStatus(s: string | null | undefined): FinancialStatus {
   const map: Record<string, FinancialStatus> = {
     pending: "pending",
     authorized: "authorized",
@@ -72,7 +72,7 @@ function mapFinancialStatus(s: string | null | undefined): FinancialStatus {
   return (s != null && s in map ? map[s] : null) ?? "pending";
 }
 
-function mapFulfillmentStatus(
+export function mapFulfillmentStatus(
   s: string | null | undefined
 ): FulfillmentStatus {
   if (!s) return "unfulfilled";
